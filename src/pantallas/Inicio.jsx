@@ -17,12 +17,8 @@ export default function Inicio() {
       >
         <View style={styles.saludo}>
           <View>
-            <Text style={styles.tituloSaludo}>¡Hola, estudiante!</Text>
+            <Text style={styles.tituloSaludo}>¡Hola, María Fernanda López!</Text>
             <Text style={styles.subtituloSaludo}>Aquí tienes tu resumen académico.</Text>
-          </View>
-          <View style={styles.notificaciones}>
-            <Text style={styles.iconoNotificacion}>🔔</Text>
-            <View style={styles.indicador} />
           </View>
         </View>
 
@@ -161,9 +157,6 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   saludo: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     marginBottom: 20,
   },
   tituloSaludo: {
@@ -175,31 +168,6 @@ const styles = StyleSheet.create({
     color: colores.textoSecundario,
     fontSize: 13,
     marginTop: 5,
-  },
-  notificaciones: {
-    alignItems: 'center',
-    backgroundColor: colores.blanco,
-    borderColor: colores.borde,
-    borderRadius: 16,
-    borderWidth: 1,
-    height: 42,
-    justifyContent: 'center',
-    width: 42,
-  },
-  iconoNotificacion: {
-    color: colores.azulOscuro,
-    fontSize: 21,
-  },
-  indicador: {
-    backgroundColor: '#EF6A6A',
-    borderColor: colores.blanco,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    height: 10,
-    position: 'absolute',
-    right: 8,
-    top: 7,
-    width: 10,
   },
   periodo: {
     alignItems: 'center',

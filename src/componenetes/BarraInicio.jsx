@@ -29,17 +29,11 @@ export default function BarraInicio() {
 
   return (
     <View style={styles.barra}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Abrir menú"
-        accessibilityState={{ expanded: menuVisible }}
-        onPress={() => setMenuVisible(true)}
-        style={styles.botonHamburguesa}
-      >
-        <Text style={styles.hamburguesa}>☰</Text>
-      </Pressable>
-      <Text style={styles.titulo}>Inicio</Text>
       <View style={styles.espaciador} />
+      <View style={styles.notificaciones}>
+        <Text style={styles.iconoNotificacion}>🔔</Text>
+        <View style={styles.indicador} />
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Abrir menú del estudiante"
@@ -101,24 +95,30 @@ const styles = StyleSheet.create({
     height: 60,
     paddingHorizontal: 16,
   },
-  botonHamburguesa: {
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    width: 48,
-  },
-  hamburguesa: {
-    color: colores.blanco,
-    fontSize: 26,
-    fontWeight: '500',
-  },
-  titulo: {
-    color: colores.blanco,
-    fontSize: 20,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
   espaciador: {
     flex: 1,
+  },
+  notificaciones: {
+    alignItems: 'center',
+    height: 44,
+    justifyContent: 'center',
+    marginRight: 14,
+    width: 34,
+  },
+  iconoNotificacion: {
+    color: colores.blanco,
+    fontSize: 22,
+  },
+  indicador: {
+    backgroundColor: '#EF6A6A',
+    borderColor: colores.azul,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    height: 9,
+    position: 'absolute',
+    right: 4,
+    top: 7,
+    width: 9,
   },
   botonPerfil: {
     alignItems: 'center',
