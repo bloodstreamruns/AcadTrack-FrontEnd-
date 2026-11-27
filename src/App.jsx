@@ -1,11 +1,14 @@
 import Navegacion from "./navegacion/Navegacion";
 import { NavigationContainer } from "@react-navigation/native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 export default function App() {
   return (
-    <NavigationContainer>
-      <Navegacion />
-    </NavigationContainer>
+    <SafeAreaProvider>
+      <NavigationContainer>
+        <Navegacion />
+      </NavigationContainer>
+    </SafeAreaProvider>
   );
 };
 
