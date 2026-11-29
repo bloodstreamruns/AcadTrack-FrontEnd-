@@ -6,7 +6,7 @@ import colores from './colores';
 const opciones = [
   { icono: '⌂', etiqueta: 'Inicio', ruta: 'Inicio' },
   { icono: '▦', etiqueta: 'Pensum', ruta: 'MatriculaPensum' },
-  { icono: '✓', etiqueta: 'Metas', ruta: 'MetasAcademicas' },
+  { icono: '◷', etiqueta: 'Actividades', ruta: 'HorariosActividades' },
   { icono: '◷', etiqueta: 'Agenda', ruta: 'Calendario' },
   { icono: '○', etiqueta: 'Perfil', ruta: 'Perfil' },
 ];

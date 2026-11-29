@@ -6,7 +6,10 @@ import colores from './plantillas/colores';
 
 const opcionesMenu = [
   { titulo: 'Perfil', ruta: 'Perfil' },
+  { titulo: 'Metas académicas', ruta: 'MetasAcademicas' },
   { titulo: 'Administración académica', ruta: 'AdministracionAcademica' },
+  { titulo: 'Gestión de usuarios', ruta: 'GestionUsuarios' },
+
 ];
 
 export default function BarraInicio() {
