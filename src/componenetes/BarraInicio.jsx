@@ -39,7 +39,12 @@ export default function BarraInicio() {
   };
 
   return (
-    <View style={styles.barra}>
+    <View
+      style={[
+        styles.barra,
+        { height: 60 + insets.top, paddingTop: insets.top },
+      ]}
+    >
       <View style={styles.espaciador} />
       <View style={styles.notificaciones}>
         <Text style={styles.iconoNotificacion}>🔔</Text>
@@ -105,7 +110,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colores.azul,
     flexDirection: 'row',
-    height: 60,
     paddingHorizontal: 16,
   },
   espaciador: {

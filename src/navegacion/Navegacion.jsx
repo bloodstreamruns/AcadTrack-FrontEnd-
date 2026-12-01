@@ -11,6 +11,7 @@ import MetasAcademicas from '../pantallas/MetasAcademicas';
 import Perfil from '../pantallas/Perfil';
 import InicioSesion from '../componenetes/inicio-de-sesion/InicioSesion';
 import Registro from '../componenetes/inicio-de-sesion/Registro';
+import BarraInicio from '../componenetes/BarraInicio';
 import { useAutenticacion } from '../componenetes/inicio-de-sesion/AutenticacionContext';
 
 const Stack = createNativeStackNavigator();
@@ -22,7 +23,10 @@ export default function Navegacion() {
     <Stack.Navigator
       key={usuarioActual ? 'aplicacion' : 'autenticacion'}
       initialRouteName={usuarioActual ? 'Inicio' : 'InicioSesion'}
-      screenOptions={{ headerShown: false }}
+      screenOptions={{
+        headerShown: Boolean(usuarioActual),
+        header: () => <BarraInicio />,
+      }}
     >
       {usuarioActual ? (
         <>

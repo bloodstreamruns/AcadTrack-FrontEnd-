@@ -9,7 +9,6 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import BarraInicio from '../componenetes/BarraInicio';
 import {
   ASIGNATURAS_ESTUDIO,
   MATERIALES_INICIALES,
@@ -94,8 +93,7 @@ export default function MaterialEstudio() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.contenedor}>
-      <BarraInicio />
+    <SafeAreaView edges={['left', 'right']} style={styles.contenedor}>
       <View style={styles.contenido}>
         <View style={styles.encabezado}>
           <View style={styles.tituloContenedor}>

@@ -7,7 +7,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import BarraInicio from '../componenetes/BarraInicio';
 import GraficasRendimiento from '../componenetes/CalificacionesAcademica/GraficasRendimiento';
 import PestanasCalificaciones from '../componenetes/CalificacionesAcademica/PestanasCalificaciones';
 import TarjetaCalificacion from '../componenetes/CalificacionesAcademica/TarjetaCalificacion';
@@ -38,8 +37,7 @@ export default function CalificacionesAcademico() {
   );
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.contenedor}>
-      <BarraInicio />
+    <SafeAreaView edges={['left', 'right']} style={styles.contenedor}>
       <ScrollView
         contentContainerStyle={styles.contenido}
         showsVerticalScrollIndicator={false}

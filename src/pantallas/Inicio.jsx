@@ -1,6 +1,5 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import BarraInicio from '../componenetes/BarraInicio';
 import FilaActividad from '../componenetes/plantillas/FilaActividad';
 import NavegacionInferior from '../componenetes/plantillas/NavegacionInferior';
 import TarjetaResumen from '../componenetes/plantillas/TarjetaResumen';
@@ -11,8 +10,7 @@ export default function Inicio() {
   const { usuarioActual } = useAutenticacion();
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <BarraInicio />
+    <SafeAreaView edges={['left', 'right']} style={styles.container}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.contenido}
