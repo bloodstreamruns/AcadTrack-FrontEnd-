@@ -1,10 +1,10 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 
-export default function TarjetaCalificacion({ item, alEditar, alEliminar }) {
+export default function TarjetaCalificacion({ item }) {
   const porcentaje = item.notaMaxima > 0
     ? ((item.notaObtenida / item.notaMaxima) * 100).toFixed(1)
-    : 0;
+    : '0.0';
 
   return (
     <View style={styles.tarjeta}>
@@ -22,23 +22,21 @@ export default function TarjetaCalificacion({ item, alEditar, alEliminar }) {
       </View>
 
       <View style={styles.detalles}>
-        <Text style={styles.meta}>Tipo: {item.tipoEvaluacion}</Text>
-        <Text style={styles.meta}>Periodo: {item.periodoNombre}</Text>
-        <Text style={styles.meta}>Fecha: {item.fecha}</Text>
+        <Text style={styles.meta}>
+          <Text style={styles.etiqueta}>Tipo: </Text>{item.tipoEvaluacion}
+        </Text>
+        <Text style={styles.meta}>
+          <Text style={styles.etiqueta}>Periodo: </Text>{item.periodoNombre}
+        </Text>
+        <Text style={styles.meta}>
+          <Text style={styles.etiqueta}>Fecha: </Text>{item.fecha}
+        </Text>
       </View>
 
-      {item.observaciones ? (
-        <Text style={styles.observaciones}>Obs: {item.observaciones}</Text>
-      ) : null}
-
-      <View style={styles.acciones}>
-        <TouchableOpacity style={styles.btnEditar} onPress={() => alEditar(item)}>
-          <Text style={styles.textoBtnEditar}>Editar</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.btnEliminar} onPress={() => alEliminar(item.id)}>
-          <Text style={styles.textoBtnEliminar}>Eliminar</Text>
-        </TouchableOpacity>
-      </View>
+      <Text style={styles.observaciones}>
+        <Text style={styles.etiqueta}>Observaciones: </Text>
+        {item.observaciones || 'Sin observaciones.'}
+      </Text>
     </View>
   );
 }
@@ -100,37 +98,12 @@ const styles = StyleSheet.create({
   observaciones: {
     fontSize: 13,
     color: '#374151',
-    fontStyle: 'italic',
     backgroundColor: '#F9FAFB',
     padding: 8,
     borderRadius: 6,
-    marginBottom: 10,
   },
-  acciones: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-  },
-  btnEditar: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#E0F2FE',
-    borderRadius: 6,
-  },
-  textoBtnEditar: {
-    color: '#0369A1',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  btnEliminar: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#FEE2E2',
-    borderRadius: 6,
-  },
-  textoBtnEliminar: {
-    color: '#B91C1C',
-    fontSize: 12,
-    fontWeight: '600',
+  etiqueta: {
+    fontWeight: '700',
+    color: '#374151',
   },
 });

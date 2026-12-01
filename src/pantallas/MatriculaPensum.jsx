@@ -1,12 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  asignaturasDemostracion,
-  calificacionesDemostracion,
-  matriculasDemostracion,
-  periodosDemostracion,
-} from '../datos/datosDemostracion';
+import { calificacionesDemostracion } from '../datos/datosDemostracion';
+import { useAdministracionAcademica } from '../componenetes/administracionAcademica/AdministracionAcademicaContext';
 import {
   BannerDemostracion,
   BotonAccion,
@@ -25,20 +22,34 @@ const estadosMatricula = [
 ];
 
 export default function MatriculaPensum() {
-  const [periodoId, setPeriodoId] = useState(periodosDemostracion[0].id);
+  const navigation = useNavigation();
+  const {
+    asignaturas,
+    matriculas,
+    periodos,
+    agregarAsignaturaAlPeriodo,
+  } = useAdministracionAcademica();
+  const [periodoId, setPeriodoId] = useState('');
   const [filtroAsignatura, setFiltroAsignatura] = useState('todas');
-  const [matriculas, setMatriculas] = useState(matriculasDemostracion);
   const [modalVisible, setModalVisible] = useState(false);
   const [asignaturaNueva, setAsignaturaNueva] = useState('');
   const [estadoNuevo, setEstadoNuevo] = useState('pendiente');
 
-  const periodoActivo = periodosDemostracion.find((periodo) => periodo.id === periodoId);
+  useEffect(() => {
+    if (!periodos.some((periodo) => String(periodo.id) === String(periodoId))) {
+      setPeriodoId(periodos[0] ? String(periodos[0].id) : '');
+    }
+  }, [periodoId, periodos]);
+
+  const periodoActivo = periodos.find(
+    (periodo) => String(periodo.id) === String(periodoId),
+  );
   const matriculasPeriodo = matriculas.filter(
     (matricula) => String(matricula.periodo) === String(periodoId),
   );
   const asignaturasPeriodo = matriculasPeriodo
     .map((matricula) => {
-      const asignatura = asignaturasDemostracion.find(
+      const asignatura = asignaturas.find(
         (item) => String(item.id) === String(matricula.asignatura_id),
       );
       const calificaciones = calificacionesDemostracion.filter(
@@ -53,8 +64,9 @@ export default function MatriculaPensum() {
       filtroAsignatura === 'todas' ||
       String(matricula.asignatura_id) === String(filtroAsignatura),
   );
-  const disponibles = asignaturasDemostracion.filter(
+  const disponibles = asignaturas.filter(
     (asignatura) =>
+      asignatura.estado !== false &&
       !matriculas.some(
         (matricula) =>
           String(matricula.periodo) === String(periodoId) &&
@@ -62,8 +74,14 @@ export default function MatriculaPensum() {
       ),
   );
 
-  const aprobadas = matriculas.filter((matricula) => matricula.estado === 'aprobada').length;
-  const avance = Math.round((aprobadas / asignaturasDemostracion.length) * 100);
+  const aprobadas = new Set(
+    matriculas
+      .filter((matricula) => matricula.estado === 'aprobada')
+      .map((matricula) => String(matricula.asignatura_id)),
+  ).size;
+  const avance = asignaturas.length
+    ? Math.min(100, Math.round((aprobadas / asignaturas.length) * 100))
+    : 0;
   const conteos = Object.fromEntries(
     estadosMatricula.map(({ valor }) => [
       valor,
@@ -72,36 +90,21 @@ export default function MatriculaPensum() {
   );
 
   function agregarAsignatura() {
-    if (!asignaturaNueva) {
+    if (!periodoId || !asignaturaNueva) {
       Alert.alert('Selecciona una asignatura', 'Elige una materia disponible antes de continuar.');
       return;
     }
 
-    if (
-      matriculas.some(
-        (matricula) =>
-          String(matricula.periodo) === String(periodoId) &&
-          String(matricula.asignatura_id) === String(asignaturaNueva),
-      )
-    ) {
-      Alert.alert('Asignatura duplicada', 'La materia ya está en la matrícula de este periodo.');
+    const error = agregarAsignaturaAlPeriodo(periodoId, asignaturaNueva, estadoNuevo);
+    if (error) {
+      Alert.alert('No se pudo agregar', error);
       return;
     }
 
-    setMatriculas((actuales) => [
-      ...actuales,
-      {
-        id: Date.now(),
-        estudiante_id: 1,
-        asignatura_id: Number(asignaturaNueva),
-        periodo: periodoId,
-        estado: estadoNuevo,
-      },
-    ]);
     setFiltroAsignatura('todas');
     setModalVisible(false);
     setAsignaturaNueva('');
-    Alert.alert('Matrícula actualizada', 'El cambio se guardó localmente en modo demostración.');
+    Alert.alert('Matrícula actualizada', 'La asignatura se agregó a este periodo.');
   }
 
   return (
@@ -115,18 +118,31 @@ export default function MatriculaPensum() {
 
         <BannerDemostracion />
 
-        <SelectorChips
-          etiqueta="Periodo académico"
-          onChange={setPeriodoId}
-          opciones={periodosDemostracion.map((periodo) => ({
-            etiqueta: `${periodo.periodoquecursa} ${periodo['año']}`,
-            valor: periodo.id,
-          }))}
-          valor={periodoId}
-        />
-        <Text style={styles.avisoContrato}>
-          Antes de enviar matrícula, confirma si `periodo` es texto o entero y si el estado aceptado es `encurso` o `en curso`.
-        </Text>
+        {periodos.length > 0 ? (
+          <SelectorChips
+            etiqueta="Periodo académico"
+            onChange={setPeriodoId}
+            opciones={periodos.map((periodo) => ({
+              etiqueta: `${periodo.periodoquecursa} ${periodo['año']}`,
+              valor: String(periodo.id),
+            }))}
+            valor={periodoId}
+          />
+        ) : (
+          <View style={styles.vacio}>
+            <Text style={styles.tituloVacio}>Todavía no hay periodos académicos</Text>
+            <Text style={styles.detalleVacio}>
+              Registra tu carrera, asignaturas y periodos en Administración académica.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('AdministracionAcademica')}
+              style={styles.botonMas}
+            >
+              <Text style={styles.textoMas}>Configurar carrera y periodos</Text>
+            </Pressable>
+          </View>
+        )}
 
         <View style={styles.tarjetaAvance}>
           <View style={styles.filaProgreso}>
@@ -135,7 +151,7 @@ export default function MatriculaPensum() {
               <Text style={styles.valorAvance}>{avance}%</Text>
             </View>
             <View style={styles.pastillaAvance}>
-              <Text style={styles.textoPastilla}>{aprobadas} / {asignaturasDemostracion.length} aprobadas</Text>
+              <Text style={styles.textoPastilla}>{aprobadas} / {asignaturas.length} aprobadas</Text>
             </View>
           </View>
           <View style={styles.fondoBarra}>
@@ -159,9 +175,11 @@ export default function MatriculaPensum() {
             <Text style={styles.cantidad}>{asignaturasPeriodo.length} materias</Text>
           </View>
           <Pressable
+            accessibilityState={{ disabled: !periodoActivo }}
             accessibilityRole="button"
+            disabled={!periodoActivo}
             onPress={() => setModalVisible(true)}
-            style={styles.botonMas}
+            style={[styles.botonMas, !periodoActivo && styles.botonDeshabilitado]}
           >
             <Text style={styles.textoMas}>+ Agregar</Text>
           </Pressable>
@@ -207,23 +225,25 @@ export default function MatriculaPensum() {
         ) : (
           <View style={styles.vacio}>
             <Text style={styles.tituloVacio}>No hay materias en este periodo</Text>
-            <Text style={styles.detalleVacio}>Agrega asignaturas o selecciona otro periodo.</Text>
+            <Text style={styles.detalleVacio}>
+              Agrega asignaturas a este periodo desde Administración académica o con el botón Agregar.
+            </Text>
           </View>
         )}
 
         <View style={styles.filaSeccion}>
           <View style={styles.encabezadoSeccion}>
             <Text style={styles.tituloSeccion}>Pensum universitario</Text>
-            <Text style={styles.cantidad}>{asignaturasDemostracion.length} materias</Text>
+            <Text style={styles.cantidad}>{asignaturas.length} materias</Text>
           </View>
         </View>
         <View style={styles.notaPensum}>
           <Text style={styles.textoNotaPensum}>
-            Vista de materias disponibles para la carrera. La API descrita no expone prerequisitos ni orden por periodo.
+            Asignaturas registradas para {periodos.length > 0 ? 'tu carrera' : 'tu cuenta'}.
           </Text>
         </View>
         <View style={styles.flujograma}>
-          {asignaturasDemostracion.map((asignatura, indice) => {
+          {asignaturas.map((asignatura, indice) => {
             const estado = matriculas.find(
               (matricula) => String(matricula.asignatura_id) === String(asignatura.id),
             )?.estado || 'pendiente';
@@ -235,7 +255,7 @@ export default function MatriculaPensum() {
                       {indice + 1}
                     </Text>
                   </View>
-                  {indice < asignaturasDemostracion.length - 1 ? <View style={styles.conector} /> : null}
+                  {indice < asignaturas.length - 1 ? <View style={styles.conector} /> : null}
                 </View>
                 <View style={styles.nodoContenido}>
                   <Text style={styles.codigo}>{asignatura.codigo}</Text>
@@ -245,9 +265,16 @@ export default function MatriculaPensum() {
               </View>
             );
           })}
+          {asignaturas.length === 0 ? (
+            <Text style={styles.detalleVacio}>
+              Tus asignaturas aparecerán aquí cuando las agregues en Administración académica.
+            </Text>
+          ) : null}
         </View>
         <Text style={styles.notaPeriodo}>
-          Periodo seleccionado: {periodoActivo?.periodoquecursa} {periodoActivo?.['año']}. Los valores son de muestra.
+          {periodoActivo
+            ? `Periodo seleccionado: ${periodoActivo.periodoquecursa} ${periodoActivo['año']}.`
+            : 'Los datos aparecerán aquí después de registrar tu primer periodo.'}
         </Text>
       </ScrollView>
 
@@ -282,7 +309,11 @@ export default function MatriculaPensum() {
           ]}
           valor={estadoNuevo}
         />
-        <BotonAccion deshabilitado={disponibles.length === 0} onPress={agregarAsignatura} texto="Guardar en demostración" />
+        <BotonAccion
+          deshabilitado={disponibles.length === 0}
+          onPress={agregarAsignatura}
+          texto="Agregar al periodo"
+        />
       </ModalFormulario>
     </SafeAreaView>
   );
@@ -295,7 +326,6 @@ const styles = StyleSheet.create({
   marca: { color: colores.azul, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, marginBottom: 8 },
   titulo: { color: colores.texto, fontSize: 23, fontWeight: '800', letterSpacing: -0.5 },
   subtitulo: { color: colores.textoSecundario, fontSize: 13, marginTop: 5 },
-  avisoContrato: { color: colores.textoSecundario, fontSize: 10, lineHeight: 15, marginBottom: 13, marginTop: -8 },
   tarjetaAvance: { backgroundColor: colores.azulOscuro, borderRadius: 18, marginBottom: 12, padding: 17 },
   filaProgreso: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
   textoProgreso: { flex: 1 },
@@ -315,6 +345,7 @@ const styles = StyleSheet.create({
   tituloSeccion: { color: colores.texto, fontSize: 17, fontWeight: '800' },
   cantidad: { color: colores.textoSecundario, fontSize: 10, marginTop: 3 },
   botonMas: { backgroundColor: colores.azulClaro, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9 },
+  botonDeshabilitado: { opacity: 0.45 },
   textoMas: { color: colores.azulOscuro, fontSize: 11, fontWeight: '700' },
   tarjetaMateria: { backgroundColor: colores.blanco, borderColor: colores.borde, borderRadius: 16, borderWidth: 1, marginBottom: 9, padding: 13 },
   filaMateria: { alignItems: 'flex-start', flexDirection: 'row', justifyContent: 'space-between' },

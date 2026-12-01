@@ -8,50 +8,66 @@ export default function TarjetaMaterial({
   alEliminar,
 }) {
   const esApunte = item.categoria === 'apunte';
+  const iconoArchivo = {
+    PDF: 'PDF',
+    Word: 'W',
+    PowerPoint: 'PPT',
+  }[item.tipoDocumento] || 'DOC';
 
   return (
     <View style={styles.tarjeta}>
-      <View style={styles.filaSuperior}>
-        <Text style={styles.asignatura}>{item.asignaturaNombre}</Text>
-        <View style={[styles.badge, esApunte ? styles.badgeApunte : styles.badgeArchivo]}>
-          <Text style={styles.textoBadge}>
-            {esApunte ? 'Apunte' : item.tipoDocumento}
-          </Text>
+      <View style={styles.contenidoPrincipal}>
+        <View style={[styles.icono, esApunte ? styles.iconoApunte : styles.iconoArchivo]}>
+          <Text style={styles.textoIcono}>{esApunte ? '✎' : iconoArchivo}</Text>
+        </View>
+        <View style={styles.informacion}>
+          <View style={styles.filaSuperior}>
+            <Text style={styles.asignatura}>{item.asignaturaNombre}</Text>
+            <View style={[styles.badge, esApunte ? styles.badgeApunte : styles.badgeArchivo]}>
+              <Text style={styles.textoBadge}>
+                {esApunte ? 'Apunte' : item.tipoDocumento}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.titulo}>{esApunte ? item.titulo : item.nombre}</Text>
+
+          {esApunte ? (
+            <Text style={styles.contenido} numberOfLines={2}>
+              {item.contenido}
+            </Text>
+          ) : (
+            <Text style={styles.archivoMeta} numberOfLines={1}>
+              {item.nombreArchivo} · {item.tamanoMB} MB
+            </Text>
+          )}
+
+          <Text style={styles.fecha}>{item.fecha}</Text>
         </View>
       </View>
 
-      <Text style={styles.titulo}>{esApunte ? item.titulo : item.nombre}</Text>
-
-      {esApunte ? (
-        <Text style={styles.contenido} numberOfLines={2}>
-          {item.contenido}
-        </Text>
-      ) : (
-        <Text style={styles.archivoMeta}>
-          Archivo: {item.nombreArchivo} ({item.tamanoMB} MB)
-        </Text>
-      )}
-
-      <Text style={styles.fecha}>Fecha: {item.fecha}</Text>
-
-      {/* Botones para consultar y descargar */}
       <View style={styles.botonesAccion}>
         <TouchableOpacity
           style={styles.btnConsultar}
+          accessibilityRole="button"
           onPress={() => alConsultar(item)}
         >
           <Text style={styles.textoConsultar}>Consultar</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.btnDescargar}
-          onPress={() => alDescargar(item)}
-        >
-          <Text style={styles.textoDescargar}>Descargar</Text>
-        </TouchableOpacity>
+        {!esApunte ? (
+          <TouchableOpacity
+            style={styles.btnDescargar}
+            accessibilityRole="button"
+            onPress={() => alDescargar(item)}
+          >
+            <Text style={styles.textoDescargar}>Descargar</Text>
+          </TouchableOpacity>
+        ) : null}
 
         <TouchableOpacity
           style={styles.btnEliminar}
+          accessibilityRole="button"
           onPress={() => alEliminar(item.id)}
         >
           <Text style={styles.textoEliminar}>Eliminar</Text>
@@ -69,6 +85,32 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderWidth: 1,
     borderColor: '#E5E7EB',
+  },
+  contenidoPrincipal: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+  },
+  icono: {
+    alignItems: 'center',
+    borderRadius: 11,
+    height: 42,
+    justifyContent: 'center',
+    marginRight: 11,
+    width: 42,
+  },
+  iconoApunte: {
+    backgroundColor: '#FFF2DE',
+  },
+  iconoArchivo: {
+    backgroundColor: '#EAF2FC',
+  },
+  textoIcono: {
+    color: '#347CC6',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  informacion: {
+    flex: 1,
   },
   filaSuperior: {
     flexDirection: 'row',

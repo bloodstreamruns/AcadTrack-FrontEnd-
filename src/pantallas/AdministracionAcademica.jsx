@@ -9,13 +9,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import FormularioRegistro from '../componenetes/administracionAcademica/FormularioRegistro';
 import ModalRegistro from '../componenetes/administracionAcademica/ModalRegistro';
 import PestanasAdministracion from '../componenetes/administracionAcademica/PestanasAdministracion';
 import TarjetaRegistro from '../componenetes/administracionAcademica/TarjetaRegistro';
-import {
-  registrosPorSeccion,
-  seccionesAdministracion,
-} from '../componenetes/administracionAcademica/datosAdministracionAcademica';
+import { useAdministracionAcademica } from '../componenetes/administracionAcademica/AdministracionAcademicaContext';
+import { seccionesAdministracion } from '../componenetes/administracionAcademica/datosAdministracionAcademica';
 import NavegacionInferior from '../componenetes/plantillas/NavegacionInferior';
 import colores from '../componenetes/plantillas/colores';
 
@@ -23,6 +22,71 @@ export default function AdministracionAcademica() {
   const [seccionActiva, setSeccionActiva] = useState('Carreras');
   const [busqueda, setBusqueda] = useState('');
   const [registroSeleccionado, setRegistroSeleccionado] = useState(null);
+  const [formularioVisible, setFormularioVisible] = useState(false);
+  const [registroEditar, setRegistroEditar] = useState(null);
+  const {
+    carrera,
+    asignaturas,
+    periodos,
+    guardarCarrera,
+    guardarAsignatura,
+    guardarPeriodo,
+    eliminarCarrera,
+    eliminarAsignatura,
+    eliminarPeriodo,
+  } = useAdministracionAcademica();
+
+  const registrosPorSeccion = useMemo(() => ({
+    Carreras: carrera
+      ? [{
+          ...carrera,
+          resumen: carrera.grado,
+          campos: [
+            { etiqueta: 'Código', valor: carrera.codigo },
+            { etiqueta: 'Nombre', valor: carrera.nombre },
+            { etiqueta: 'Descripción', valor: carrera.descripcion },
+            { etiqueta: 'Grado', valor: carrera.grado },
+          ],
+        }]
+      : [],
+    Asignaturas: asignaturas.map((asignatura) => ({
+      ...asignatura,
+      activo: asignatura.estado,
+      resumen: `${asignatura.unidadesValorativas} unidades valorativas`,
+      campos: [
+        { etiqueta: 'Código', valor: asignatura.codigo },
+        { etiqueta: 'Nombre', valor: asignatura.nombre },
+        {
+          etiqueta: 'Unidades valorativas',
+          valor: String(asignatura.unidadesValorativas),
+        },
+        { etiqueta: 'Descripción', valor: asignatura.descripcion },
+        { etiqueta: 'Estado', valor: asignatura.estado ? 'Activa' : 'Inactiva' },
+        { etiqueta: 'Carrera', valor: carrera?.nombre || '' },
+      ],
+    })),
+    Periodos: periodos.map((periodo) => ({
+      ...periodo,
+      codigo: `${periodo['año']}-P${periodo.numeroPeriodo}`,
+      nombre: periodo.periodoquecursa,
+      resumen: `${periodo['año']} · ${periodo.estado} · ${periodo.asignaturaIds.length} asignaturas`,
+      activo: periodo.estado === 'Activo',
+      campos: [
+        { etiqueta: 'Periodo', valor: periodo.periodoquecursa },
+        { etiqueta: 'Año', valor: periodo['año'] },
+        { etiqueta: 'Fecha de inicio', valor: periodo.fechainicio },
+        { etiqueta: 'Fecha de finalización', valor: periodo.fechafin },
+        { etiqueta: 'Estado', valor: periodo.estado },
+        {
+          etiqueta: 'Asignaturas',
+          valor: periodo.asignaturaIds
+            .map((id) => asignaturas.find((asignatura) => asignatura.id === id)?.nombre)
+            .filter(Boolean)
+            .join(', '),
+        },
+      ],
+    })),
+  }), [carrera, asignaturas, periodos]);
 
   const registrosFiltrados = useMemo(() => {
     const termino = busqueda.trim().toLocaleLowerCase();
@@ -43,14 +107,102 @@ export default function AdministracionAcademica() {
         .toLocaleLowerCase()
         .includes(termino),
     );
-  }, [busqueda, seccionActiva]);
+  }, [busqueda, seccionActiva, registrosPorSeccion]);
 
-  const avisarIntegracionPendiente = (accion) => {
+  function seleccionarSeccion(seccion) {
+    if (!carrera && seccion !== 'Carreras') {
+      Alert.alert(
+        'Registra tu carrera primero',
+        'La lista de asignaturas y periodos estará disponible después de registrar tu carrera.',
+      );
+      setSeccionActiva('Carreras');
+      setBusqueda('');
+      return;
+    }
+
+    setSeccionActiva(seccion);
+    setBusqueda('');
+  }
+
+  function abrirFormulario(registro = null) {
+    if (!carrera && seccionActiva !== 'Carreras') {
+      Alert.alert('Registra tu carrera primero', 'Luego podrás agregar asignaturas y periodos.');
+      return;
+    }
+
+    if (
+      seccionActiva === 'Periodos' &&
+      !asignaturas.some((asignatura) => asignatura.estado)
+    ) {
+      Alert.alert(
+        'Agrega asignaturas primero',
+        'Necesitas al menos una asignatura activa para registrar un periodo.',
+      );
+      return;
+    }
+
+    setRegistroSeleccionado(null);
+    setRegistroEditar(registro);
+    setFormularioVisible(true);
+  }
+
+  function guardarRegistro(datos, id) {
+    if (seccionActiva === 'Carreras') {
+      return guardarCarrera(datos, id);
+    }
+    if (seccionActiva === 'Asignaturas') {
+      return guardarAsignatura(datos, id);
+    }
+    return guardarPeriodo(datos, id);
+  }
+
+  function eliminarRegistro() {
+    if (!registroSeleccionado) {
+      return;
+    }
+
     Alert.alert(
-      accion,
-      'Esta acción estará disponible cuando se conecte la API y se validen los permisos.',
+      'Eliminar registro',
+      `¿Quieres eliminar ${registroSeleccionado.nombre}?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: () => {
+            let error;
+            if (seccionActiva === 'Carreras') {
+              error = eliminarCarrera();
+            } else if (seccionActiva === 'Asignaturas') {
+              error = eliminarAsignatura(registroSeleccionado.id);
+            } else {
+              error = eliminarPeriodo(registroSeleccionado.id);
+            }
+
+            if (error) {
+              Alert.alert('No se puede eliminar', error);
+              return;
+            }
+            setRegistroSeleccionado(null);
+          },
+        },
+      ],
     );
-  };
+  }
+
+  const registroUnicoCarrera = seccionActiva === 'Carreras' && Boolean(carrera);
+  const botonDeshabilitado =
+    (seccionActiva === 'Asignaturas' && !carrera) ||
+    (seccionActiva === 'Periodos' &&
+      (!carrera || !asignaturas.some((asignatura) => asignatura.estado)));
+
+  const mensajeVacio = busqueda
+    ? 'Prueba con otro término de búsqueda.'
+    : seccionActiva === 'Carreras'
+      ? 'Registra la carrera que estás cursando para comenzar.'
+      : seccionActiva === 'Asignaturas'
+        ? 'Agrega las asignaturas que forman parte de tu carrera.'
+        : 'Registra el año, las fechas y las asignaturas de cada periodo.';
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -63,16 +215,13 @@ export default function AdministracionAcademica() {
           <Text style={styles.marca}>HOMEROOM</Text>
           <Text style={styles.titulo}>Administración académica</Text>
           <Text style={styles.subtitulo}>
-            Consulta carreras, asignaturas y periodos.
+            Organiza tu carrera, asignaturas y periodos académicos.
           </Text>
         </View>
 
         <PestanasAdministracion
           activa={seccionActiva}
-          onSeleccionar={(seccion) => {
-            setSeccionActiva(seccion);
-            setBusqueda('');
-          }}
+          onSeleccionar={seleccionarSeccion}
           secciones={seccionesAdministracion}
         />
 
@@ -80,9 +229,9 @@ export default function AdministracionAcademica() {
           <View style={styles.busqueda}>
             <Text style={styles.iconoBusqueda}>⌕</Text>
             <TextInput
-              accessibilityLabel={`Buscar ${seccionActiva.toLowerCase()}`}
+              accessibilityLabel={`Buscar ${seccionActiva.toLocaleLowerCase()}`}
               onChangeText={setBusqueda}
-              placeholder={`Buscar ${seccionActiva.toLowerCase()}...`}
+              placeholder={`Buscar ${seccionActiva.toLocaleLowerCase()}...`}
               placeholderTextColor={colores.textoSecundario}
               returnKeyType="search"
               style={styles.entradaBusqueda}
@@ -91,13 +240,30 @@ export default function AdministracionAcademica() {
           </View>
           <Pressable
             accessibilityRole="button"
-            onPress={() => avisarIntegracionPendiente('Agregar registro')}
-            style={styles.botonAgregar}
+            accessibilityState={{ disabled: botonDeshabilitado }}
+            disabled={botonDeshabilitado}
+            onPress={() => abrirFormulario(registroUnicoCarrera ? carrera : null)}
+            style={[styles.botonAgregar, botonDeshabilitado && styles.botonDeshabilitado]}
           >
-            <Text style={styles.mas}>+</Text>
-            <Text style={styles.textoAgregar}>Agregar</Text>
+            <Text style={styles.mas}>{registroUnicoCarrera ? '✎' : '+'}</Text>
+            <Text style={styles.textoAgregar}>
+              {registroUnicoCarrera ? 'Editar' : 'Agregar'}
+            </Text>
           </Pressable>
         </View>
+
+        {!carrera && seccionActiva !== 'Carreras' ? (
+          <Text style={styles.avisoPrerequisito}>
+            Registra tu carrera antes de agregar {seccionActiva.toLocaleLowerCase()}.
+          </Text>
+        ) : null}
+        {seccionActiva === 'Periodos' &&
+        carrera &&
+        !asignaturas.some((asignatura) => asignatura.estado) ? (
+          <Text style={styles.avisoPrerequisito}>
+            Agrega al menos una asignatura activa antes de registrar un periodo.
+          </Text>
+        ) : null}
 
         <View style={styles.encabezadoLista}>
           <Text style={styles.tituloLista}>{seccionActiva}</Text>
@@ -107,7 +273,7 @@ export default function AdministracionAcademica() {
         {registrosFiltrados.length > 0 ? (
           registrosFiltrados.map((registro) => (
             <TarjetaRegistro
-              key={registro.codigo}
+              key={registro.id}
               onPress={() => setRegistroSeleccionado(registro)}
               registro={registro}
               seccion={seccionActiva}
@@ -116,14 +282,16 @@ export default function AdministracionAcademica() {
         ) : (
           <View style={styles.vacio}>
             <Text style={styles.iconoVacio}>⌕</Text>
-            <Text style={styles.textoVacio}>No encontramos registros</Text>
-            <Text style={styles.detalleVacio}>Prueba con otro término de búsqueda.</Text>
+            <Text style={styles.textoVacio}>
+              {busqueda ? 'No encontramos registros' : 'Aún no hay registros'}
+            </Text>
+            <Text style={styles.detalleVacio}>{mensajeVacio}</Text>
           </View>
         )}
 
         <View style={styles.nota}>
           <Text style={styles.notaTexto}>
-            Información de muestra. Los cambios dependen de la API y de los permisos de la cuenta.
+            Los registros se comparten con Matrícula y pensum mientras la aplicación esté abierta. Aún no se guardan en un servidor.
           </Text>
         </View>
       </ScrollView>
@@ -132,10 +300,21 @@ export default function AdministracionAcademica() {
 
       <ModalRegistro
         onClose={() => setRegistroSeleccionado(null)}
-        onEditar={() => avisarIntegracionPendiente('Editar registro')}
-        onEliminar={() => avisarIntegracionPendiente('Eliminar registro')}
+        onEditar={() => abrirFormulario(registroSeleccionado)}
+        onEliminar={eliminarRegistro}
         registro={registroSeleccionado}
         seccion={seccionActiva}
+      />
+      <FormularioRegistro
+        asignaturas={asignaturas.filter((asignatura) => asignatura.estado)}
+        onClose={() => {
+          setFormularioVisible(false);
+          setRegistroEditar(null);
+        }}
+        onGuardar={guardarRegistro}
+        registroEditar={registroEditar}
+        seccion={seccionActiva}
+        visible={formularioVisible}
       />
     </SafeAreaView>
   );
@@ -209,9 +388,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 12,
   },
+  botonDeshabilitado: {
+    opacity: 0.45,
+  },
   mas: {
     color: colores.blanco,
-    fontSize: 21,
+    fontSize: 19,
     fontWeight: '500',
     marginRight: 5,
   },
@@ -219,6 +401,13 @@ const styles = StyleSheet.create({
     color: colores.blanco,
     fontSize: 12,
     fontWeight: '700',
+  },
+  avisoPrerequisito: {
+    color: colores.textoSecundario,
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 15,
+    marginTop: -12,
   },
   encabezadoLista: {
     alignItems: 'baseline',

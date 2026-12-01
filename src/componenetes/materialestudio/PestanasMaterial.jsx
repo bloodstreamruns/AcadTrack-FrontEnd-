@@ -1,24 +1,24 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 
-export default function PestanasMaterial({ filtroTipo, alCambiarFiltroTipo }) {
+export default function PestanasMaterial({
+  categoriaActiva,
+  alCambiarCategoria,
+}) {
   const opciones = [
-    { id: 'todos', etiqueta: 'Todos' },
     { id: 'apunte', etiqueta: 'Apuntes' },
-    { id: 'PDF', etiqueta: 'PDF' },
-    { id: 'Word', etiqueta: 'Word' },
-    { id: 'PowerPoint', etiqueta: 'PPT' },
+    { id: 'archivo', etiqueta: 'Archivos' },
   ];
 
   return (
     <View style={styles.contenedor}>
       {opciones.map((op) => {
-        const activo = filtroTipo === op.id;
+        const activo = categoriaActiva === op.id;
         return (
           <TouchableOpacity
             key={op.id}
             style={[styles.pestana, activo && styles.pestanaActiva]}
-            onPress={() => alCambiarFiltroTipo(op.id)}
+            onPress={() => alCambiarCategoria(op.id)}
           >
             <Text style={[styles.texto, activo && styles.textoActivo]}>
               {op.etiqueta}
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   pestanaActiva: {
-    backgroundColor: '#10B981',
+    backgroundColor: '#347CC6',
   },
   texto: {
     fontSize: 12,

@@ -3,8 +3,8 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 
 export default function PestanasCalificaciones({ pestanaActiva, alCambiarPestana }) {
   const pestanas = [
-    { id: 'historial', etiqueta: 'Historial de Notas' },
-    { id: 'graficas', etiqueta: 'Rendimiento y Promedio' },
+    { id: 'calificaciones', etiqueta: 'Calificaciones' },
+    { id: 'historial', etiqueta: 'Historial' },
   ];
 
   return (
@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   botonActivo: {
-    backgroundColor: '#10B981',
+    backgroundColor: '#347CC6',
   },
   textoPestana: {
     fontSize: 13,

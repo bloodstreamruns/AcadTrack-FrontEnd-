@@ -2,27 +2,30 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
 export default function GraficasRendimiento({ calificaciones, asignaturas }) {
-  // Validación: No calcular promedios cuando no existan calificaciones
-  if (!calificaciones || calificaciones.length === 0) {
+  const calificacionesValidas = (calificaciones || []).filter(
+    (item) =>
+      Number.isFinite(item.notaObtenida) &&
+      Number.isFinite(item.notaMaxima) &&
+      item.notaObtenida >= 0 &&
+      item.notaMaxima > 0 &&
+      item.notaObtenida <= item.notaMaxima,
+  );
+
+  if (calificacionesValidas.length === 0) {
     return (
       <View style={styles.vacio}>
         <Text style={styles.textoVacio}>
-          No existen calificaciones registradas para calcular promedios ni mostrar gráficas.
+          No hay calificaciones para mostrar en el historial.
         </Text>
       </View>
     );
   }
 
-  // Promedio general porcentual
-  const sumaPorcentajes = calificaciones.reduce((acc, item) => {
-    return acc + (item.notaObtenida / item.notaMaxima) * 100;
-  }, 0);
-  const promedioGeneral = (sumaPorcentajes / calificaciones.length).toFixed(2);
-
-  // Rendimiento agrupado por asignatura
   const resumenAsignaturas = asignaturas
     .map((asig) => {
-      const notasAsig = calificaciones.filter((c) => c.asignaturaId === asig.id);
+      const notasAsig = calificacionesValidas.filter(
+        (c) => c.asignaturaId === asig.id,
+      );
       if (notasAsig.length === 0) return null;
 
       const obtenido = notasAsig.reduce((sum, n) => sum + n.notaObtenida, 0);
@@ -41,14 +44,6 @@ export default function GraficasRendimiento({ calificaciones, asignaturas }) {
 
   return (
     <View style={styles.contenedor}>
-      <View style={styles.tarjetaPromedio}>
-        <Text style={styles.etiquetaPromedio}>Promedio Académico General</Text>
-        <Text style={styles.valorPromedio}>{promedioGeneral}%</Text>
-        <Text style={styles.subtextoPromedio}>
-          Basado en {calificaciones.length} evaluación(es)
-        </Text>
-      </View>
-
       <Text style={styles.tituloSeccion}>Gráfica de Rendimiento por Asignatura</Text>
       {resumenAsignaturas.map((item) => (
         <View key={item.id} style={styles.filaBarra}>
@@ -95,28 +90,6 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     textAlign: 'center',
     fontSize: 14,
-  },
-  tarjetaPromedio: {
-    backgroundColor: '#ECFDF5',
-    borderRadius: 10,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-  etiquetaPromedio: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#065F46',
-  },
-  valorPromedio: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#047857',
-    marginVertical: 4,
-  },
-  subtextoPromedio: {
-    fontSize: 12,
-    color: '#059669',
   },
   tituloSeccion: {
     fontSize: 15,

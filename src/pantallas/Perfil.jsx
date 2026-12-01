@@ -4,8 +4,17 @@ import FilaDato from '../componenetes/perfil/FilaDato';
 import NavegacionInferior from '../componenetes/plantillas/NavegacionInferior';
 import TarjetaSeccion from '../componenetes/perfil/TarjetaSeccion';
 import colores from '../componenetes/plantillas/colores';
+import { useAutenticacion } from '../componenetes/inicio-de-sesion/AutenticacionContext';
 
 export default function Perfil() {
+  const { usuarioActual, cerrarSesion } = useAutenticacion();
+  const iniciales = (usuarioActual?.nombre || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((parte) => parte[0].toUpperCase())
+    .join('');
+
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <ScrollView
@@ -20,10 +29,10 @@ export default function Perfil() {
 
         <View style={styles.perfil}>
           <View style={styles.foto}>
-            <Text style={styles.iniciales}>ML</Text>
+            <Text style={styles.iniciales}>{iniciales}</Text>
             <View style={styles.estadoFoto} />
           </View>
-          <Text style={styles.nombre}>María Fernanda López</Text>
+          <Text style={styles.nombre}>{usuarioActual?.nombre}</Text>
           <Text style={styles.rol}>Estudiante</Text>
           <View style={styles.estadoCuenta}>
             <View style={styles.puntoEstado} />
@@ -32,11 +41,11 @@ export default function Perfil() {
         </View>
 
         <TarjetaSeccion icono="○" titulo="Información personal">
-          <FilaDato etiqueta="Nombres y apellidos" valor="María Fernanda López" />
+          <FilaDato etiqueta="Nombres y apellidos" valor={usuarioActual?.nombre || ''} />
           <FilaDato etiqueta="Número de identidad" valor="0801199912345" />
           <FilaDato
             etiqueta="Correo electrónico"
-            valor="maria.lopez@universidad.edu"
+            valor={usuarioActual?.correo || ''}
             ultimo
           />
         </TarjetaSeccion>
@@ -62,12 +71,7 @@ export default function Perfil() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() =>
-            Alert.alert(
-              'Cerrar sesión',
-              'La opción estará disponible cuando se integre la autenticación.',
-            )
-          }
+          onPress={() => cerrarSesion()}
           style={styles.botonCerrar}
         >
           <Text style={styles.textoBotonCerrar}>Cerrar sesión</Text>

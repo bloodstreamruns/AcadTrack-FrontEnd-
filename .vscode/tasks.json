@@ -1,0 +1,17 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Temporary validation for academic administration",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"npx expo lint & npx tsc --noEmit"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

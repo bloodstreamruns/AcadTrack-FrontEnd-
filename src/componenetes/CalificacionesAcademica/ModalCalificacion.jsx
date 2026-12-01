@@ -13,7 +13,7 @@ import {
   ASIGNATURAS_DISPONIBLES,
   PERIODOS_DISPONIBLES,
   TIPOS_EVALUACION,
-} from './datosCalificacionesAcademico';
+} from './datosCalificacionesAcademicas';
 
 export default function ModalCalificacion({
   visible,

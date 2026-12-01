@@ -3,19 +3,27 @@ import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colores from './plantillas/colores';
+import { useAutenticacion } from './inicio-de-sesion/AutenticacionContext';
 
 const opcionesMenu = [
   { titulo: 'Perfil', ruta: 'Perfil' },
   { titulo: 'Metas académicas', ruta: 'MetasAcademicas' },
+  { titulo: 'Calificaciones e historial académico', ruta: 'CalificacionesAcademico' },
+  { titulo: 'Material de estudio', ruta: 'MaterialEstudio' },
   { titulo: 'Administración académica', ruta: 'AdministracionAcademica' },
-  { titulo: 'Gestión de usuarios', ruta: 'GestionUsuarios' },
-
 ];
 
 export default function BarraInicio() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const { usuarioActual } = useAutenticacion();
   const [menuVisible, setMenuVisible] = useState(false);
+  const iniciales = (usuarioActual?.nombre || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((parte) => parte[0].toUpperCase())
+    .join('');
 
   const seleccionarOpcion = (opcion) => {
     setMenuVisible(false);
@@ -45,7 +53,7 @@ export default function BarraInicio() {
         style={styles.botonPerfil}
       >
         <View style={styles.avatar}>
-          <Text style={styles.iniciales}>ML</Text>
+          <Text style={styles.iniciales}>{iniciales}</Text>
         </View>
         <Text style={styles.flecha}>⌄</Text>
       </Pressable>
@@ -66,7 +74,9 @@ export default function BarraInicio() {
           />
           <View style={styles.menu}>
             <View style={styles.encabezadoMenu}>
-              <Text style={styles.nombreEstudiante}>MARÍA FERNANDA LÓPEZ</Text>
+              <Text style={styles.nombreEstudiante}>
+                {(usuarioActual?.nombre || '').toUpperCase()}
+              </Text>
               <Text style={styles.carreraEstudiante}>
                 INGENIERÍA EN SISTEMAS
               </Text>

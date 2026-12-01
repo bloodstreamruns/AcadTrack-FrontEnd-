@@ -5,8 +5,11 @@ import FilaActividad from '../componenetes/plantillas/FilaActividad';
 import NavegacionInferior from '../componenetes/plantillas/NavegacionInferior';
 import TarjetaResumen from '../componenetes/plantillas/TarjetaResumen';
 import colores from '../componenetes/plantillas/colores';
+import { useAutenticacion } from '../componenetes/inicio-de-sesion/AutenticacionContext';
 
 export default function Inicio() {
+  const { usuarioActual } = useAutenticacion();
+
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <BarraInicio />
@@ -17,7 +20,7 @@ export default function Inicio() {
       >
         <View style={styles.saludo}>
           <View>
-            <Text style={styles.tituloSaludo}>¡Hola, María Fernanda López!</Text>
+            <Text style={styles.tituloSaludo}>¡Hola, {usuarioActual?.nombre}!</Text>
             <Text style={styles.subtituloSaludo}>Aquí tienes tu resumen académico.</Text>
           </View>
         </View>

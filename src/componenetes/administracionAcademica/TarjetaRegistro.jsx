@@ -22,9 +22,21 @@ export default function TarjetaRegistro({ seccion, registro, onPress }) {
         <Text numberOfLines={2} style={styles.nombre}>{registro.nombre}</Text>
         <Text style={styles.resumen}>{registro.resumen}</Text>
       </View>
-      {registro.activo ? (
-        <View style={styles.estadoActivo}>
-          <Text style={styles.textoEstado}>Activo</Text>
+      {typeof registro.activo === 'boolean' ? (
+        <View
+          style={[
+            styles.estadoActivo,
+            !registro.activo && styles.estadoInactivo,
+          ]}
+        >
+          <Text
+            style={[
+              styles.textoEstado,
+              !registro.activo && styles.textoEstadoInactivo,
+            ]}
+          >
+            {registro.activo ? 'Activo' : 'Inactivo'}
+          </Text>
         </View>
       ) : (
         <Text style={styles.flecha}>›</Text>
@@ -96,5 +108,11 @@ const styles = StyleSheet.create({
     color: '#287A56',
     fontSize: 10,
     fontWeight: '700',
+  },
+  estadoInactivo: {
+    backgroundColor: '#FFF2DE',
+  },
+  textoEstadoInactivo: {
+    color: '#A86416',
   },
 });

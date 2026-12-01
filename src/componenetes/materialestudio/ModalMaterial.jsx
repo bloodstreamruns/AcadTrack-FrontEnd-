@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
 import {
   ASIGNATURAS_ESTUDIO,
   TIPOS_DOCUMENTO_PERMITIDOS,
@@ -32,8 +33,7 @@ export default function ModalMaterial({
   // Campos de Archivos
   const [nombreDoc, setNombreDoc] = useState('');
   const [tipoDocumento, setTipoDocumento] = useState('');
-  const [nombreArchivo, setNombreArchivo] = useState('');
-  const [tamanoMB, setTamanoMB] = useState('');
+  const [archivoSeleccionado, setArchivoSeleccionado] = useState(null);
 
   useEffect(() => {
     if (!materialConsulta && visible) {
@@ -44,10 +44,74 @@ export default function ModalMaterial({
       setFecha(new Date().toISOString().split('T')[0]);
       setNombreDoc('');
       setTipoDocumento('');
-      setNombreArchivo('');
-      setTamanoMB('');
+      setArchivoSeleccionado(null);
     }
   }, [visible, materialConsulta]);
+
+  const seleccionarArchivo = async () => {
+    try {
+      const resultado = await DocumentPicker.getDocumentAsync({
+        type: [
+          'application/pdf',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/vnd.ms-powerpoint',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+
+      if (resultado.canceled) {
+        return;
+      }
+
+      const archivo = resultado.assets[0];
+      const extension = archivo.name.toLowerCase().split('.').pop();
+      const tiposPorExtension = {
+        pdf: 'PDF',
+        doc: 'Word',
+        docx: 'Word',
+        ppt: 'PowerPoint',
+        pptx: 'PowerPoint',
+      };
+      const tipo = tiposPorExtension[extension];
+
+      if (!tipo) {
+        Alert.alert(
+          'Formato no compatible',
+          'Selecciona un archivo PDF, Word o PowerPoint.',
+        );
+        return;
+      }
+
+      if (!Number.isFinite(archivo.size) || archivo.size <= 0) {
+        Alert.alert(
+          'No se pudo validar el archivo',
+          'No pudimos verificar el tamaño. Selecciona otro archivo.',
+        );
+        return;
+      }
+
+      if (archivo.size > TAMANO_MAXIMO_MB * 1024 * 1024) {
+        Alert.alert(
+          'Archivo demasiado grande',
+          `El tamaño máximo permitido es ${TAMANO_MAXIMO_MB} MB.`,
+        );
+        return;
+      }
+
+      setArchivoSeleccionado(archivo);
+      setTipoDocumento(tipo);
+    } catch (error) {
+      Alert.alert(
+        'Error al seleccionar archivo',
+        error instanceof Error
+          ? error.message
+          : 'No se pudo abrir el explorador de archivos.',
+      );
+    }
+  };
 
   // Modo solo lectura cuando se presiona "Consultar"
   if (materialConsulta) {
@@ -127,8 +191,8 @@ export default function ModalMaterial({
       alCerrar();
     } else {
       // Validaciones de Archivos
-      if (!nombreDoc.trim() || !nombreArchivo.trim()) {
-        Alert.alert('Validación', 'Ingresa el nombre y el archivo a subir.');
+      if (!nombreDoc.trim() || !archivoSeleccionado) {
+        Alert.alert('Validación', 'Ingresa el nombre y selecciona un archivo.');
         return;
       }
 
@@ -141,23 +205,17 @@ export default function ModalMaterial({
         return;
       }
 
-      // Validación: Tamaño máximo de 15 MB
-      const peso = parseFloat(tamanoMB);
-      if (isNaN(peso) || peso <= 0 || peso > TAMANO_MAXIMO_MB) {
-        Alert.alert(
-          'Validación',
-          `El archivo debe pesar más de 0 MB y un máximo de ${TAMANO_MAXIMO_MB} MB.`
-        );
-        return;
-      }
-
       alGuardar({
         id: `mat-${Date.now()}`,
         categoria: 'archivo',
         nombre: nombreDoc.trim(),
         tipoDocumento,
-        nombreArchivo: nombreArchivo.trim(),
-        tamanoMB: peso,
+        nombreArchivo: archivoSeleccionado.name,
+        uri: archivoSeleccionado.uri,
+        mimeType: archivoSeleccionado.mimeType,
+        tamanoMB: Number(
+          (archivoSeleccionado.size / (1024 * 1024)).toFixed(2),
+        ),
         fecha: new Date().toISOString().split('T')[0],
         asignaturaId: asignaturaObj.id,
         asignaturaNombre: asignaturaObj.nombre,
@@ -269,45 +327,31 @@ export default function ModalMaterial({
                   placeholder="Ej. Guía de estudio Unidad 2"
                 />
 
-                <Text style={styles.etiqueta}>Tipo de documento (PDF, Word, PowerPoint) *</Text>
-                <View style={styles.grupoChips}>
-                  {TIPOS_DOCUMENTO_PERMITIDOS.map((tipo) => (
-                    <TouchableOpacity
-                      key={tipo}
-                      style={[
-                        styles.chip,
-                        tipoDocumento === tipo && styles.chipActivo,
-                      ]}
-                      onPress={() => setTipoDocumento(tipo)}
-                    >
-                      <Text
-                        style={[
-                          styles.textoChip,
-                          tipoDocumento === tipo && styles.textoChipActivo,
-                        ]}
-                      >
-                        {tipo}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                <Text style={styles.etiqueta}>Archivo *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={nombreArchivo}
-                  onChangeText={setNombreArchivo}
-                  placeholder="documento.pdf / notas.docx / clase.pptx"
-                />
-
-                <Text style={styles.etiqueta}>Tamaño en MB (Máx. 15 MB) *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={tamanoMB}
-                  onChangeText={setTamanoMB}
-                  keyboardType="numeric"
-                  placeholder="Ej. 3.5"
-                />
+                <Text style={styles.etiqueta}>Archivo (PDF, Word o PowerPoint) *</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={styles.botonArchivo}
+                  onPress={seleccionarArchivo}
+                >
+                  <Text style={styles.textoBotonArchivo}>
+                    {archivoSeleccionado ? 'Cambiar archivo' : 'Elegir archivo del teléfono'}
+                  </Text>
+                </TouchableOpacity>
+                {archivoSeleccionado ? (
+                  <View style={styles.detalleArchivo}>
+                    <Text style={styles.nombreArchivo}>
+                      {archivoSeleccionado.name}
+                    </Text>
+                    <Text style={styles.metaArchivo}>
+                      {tipoDocumento} ·{' '}
+                      {(archivoSeleccionado.size / (1024 * 1024)).toFixed(2)} MB
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.ayudaArchivo}>
+                    Tamaño máximo: {TAMANO_MAXIMO_MB} MB.
+                  </Text>
+                )}
               </>
             )}
           </ScrollView>
@@ -395,6 +439,41 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 14,
     color: '#111827',
+  },
+  botonArchivo: {
+    alignItems: 'center',
+    backgroundColor: '#EAF2FC',
+    borderColor: '#347CC6',
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  textoBotonArchivo: {
+    color: '#245D98',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  detalleArchivo: {
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+    marginTop: 8,
+    padding: 10,
+  },
+  nombreArchivo: {
+    color: '#1F2937',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  metaArchivo: {
+    color: '#6B7280',
+    fontSize: 12,
+    marginTop: 4,
+  },
+  ayudaArchivo: {
+    color: '#6B7280',
+    fontSize: 12,
+    marginTop: 7,
   },
   grupoChips: {
     flexDirection: 'row',
