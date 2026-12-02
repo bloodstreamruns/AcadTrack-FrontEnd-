@@ -1,4 +1,5 @@
 import React from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import AdministracionAcademica from '../pantallas/AdministracionAcademica';
 import Calendario from '../pantallas/Calendario';
@@ -17,7 +18,15 @@ import { useAutenticacion } from '../componenetes/inicio-de-sesion/Autenticacion
 const Stack = createNativeStackNavigator();
 
 export default function Navegacion() {
-  const { usuarioActual } = useAutenticacion();
+  const { usuarioActual, cargando } = useAutenticacion();
+
+  if (cargando) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
 
   return (
     <Stack.Navigator

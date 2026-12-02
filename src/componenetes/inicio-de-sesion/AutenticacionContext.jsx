@@ -1,77 +1,126 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { setAuthToken, solicitudApi } from '../../configuracion/api';
 
 const AutenticacionContext = createContext(null);
 
 export function AutenticacionProvider({ children }) {
-  const [usuarios, setUsuarios] = useState([]);
   const [usuarioActual, setUsuarioActual] = useState(null);
-  const [pinPendiente, setPinPendiente] = useState(null);
+  const [token, setToken] = useState(null);
+  const [cargando, setCargando] = useState(true);
 
-  function registrar({ nombre, correo, contrasena }) {
-    const correoNormalizado = correo.trim().toLowerCase();
-    if (usuarios.some((usuario) => usuario.correo === correoNormalizado)) {
-      return 'Ya existe una cuenta con ese correo.';
+  async function guardarToken(valor) {
+    setToken(valor);
+    setAuthToken(valor);
+    if (valor) {
+      if (Platform.OS === 'web') {
+        window.localStorage.setItem('acadtrack-token', valor);
+      } else {
+        await SecureStore.setItemAsync('acadtrack-token', valor);
+      }
+    } else if (Platform.OS === 'web') {
+      window.localStorage.removeItem('acadtrack-token');
+    } else {
+      await SecureStore.deleteItemAsync('acadtrack-token');
     }
-
-    setUsuarios((actuales) => [
-      ...actuales,
-      { nombre: nombre.trim(), correo: correoNormalizado, contrasena },
-    ]);
-    return null;
   }
 
-  function solicitarPin(correo, contrasena) {
-    const correoNormalizado = correo.trim().toLowerCase();
-    setPinPendiente(null);
-    const usuario = usuarios.find(
-      (item) =>
-        item.correo === correoNormalizado && item.contrasena === contrasena,
-    );
+  useEffect(() => {
+    async function restaurarSesion() {
+      try {
+        let valor = null;
+        if (Platform.OS === 'web') {
+          valor = window.localStorage.getItem('acadtrack-token');
+        } else {
+          valor = await SecureStore.getItemAsync('acadtrack-token');
+        }
 
-    if (!usuario) {
-      return { error: 'El correo o la contraseña no son correctos.' };
+        if (valor) {
+          const datos = await solicitudApi('/autenticacion/perfil', {}, valor);
+          setAuthToken(valor);
+          setToken(valor);
+          setUsuarioActual({
+            id: datos.usuario.id,
+            nombre: datos.usuario.nombre,
+            correo: datos.usuario.correoElectronico,
+            correoElectronico: datos.usuario.correoElectronico,
+            rol: datos.usuario.rol,
+            estudiante: datos.estudiante,
+          });
+        }
+      } catch {
+        await guardarToken(null);
+      } finally {
+        setCargando(false);
+      }
     }
 
-    const pin = String(Math.floor(100000 + Math.random() * 900000));
-    setPinPendiente({ correo: correoNormalizado, pin });
-    return { pin };
+    restaurarSesion();
+  }, []);
+
+  async function registrar(datosRegistro) {
+    await solicitudApi('/autenticacion/registro', {
+      method: 'POST',
+      body: JSON.stringify(datosRegistro),
+    });
   }
 
-  function iniciarSesion(correo, contrasena, pin) {
-    const correoNormalizado = correo.trim().toLowerCase();
-    const usuario = usuarios.find(
-      (item) =>
-        item.correo === correoNormalizado && item.contrasena === contrasena,
-    );
+  async function solicitarPin(correo) {
+    await solicitudApi('/autenticacion/solicitarpin', {
+      method: 'POST',
+      body: JSON.stringify({ usuario: correo.trim().toLowerCase() }),
+    });
+  }
 
-    if (!usuario) {
-      return 'El correo o la contraseña no son correctos.';
-    }
+  async function iniciarSesion(correo, contrasena, pin) {
     if (!/^\d{6}$/.test(pin)) {
-      return 'El PIN debe tener exactamente seis dígitos.';
-    }
-    if (
-      !pinPendiente ||
-      pinPendiente.correo !== correoNormalizado ||
-      pinPendiente.pin !== pin
-    ) {
-      return 'Solicita un PIN nuevo e ingrésalo correctamente.';
+      throw new Error('El PIN debe tener exactamente seis dígitos.');
     }
 
-    setUsuarioActual({ nombre: usuario.nombre, correo: usuario.correo });
-    setPinPendiente(null);
-    return null;
+    const datos = await solicitudApi('/autenticacion/iniciarsesion', {
+      method: 'POST',
+      body: JSON.stringify({
+        usuario: correo.trim().toLowerCase(),
+        contrasena,
+        pin,
+      }),
+    });
+
+    await guardarToken(datos.token);
+    setUsuarioActual({
+      id: datos.usuario.id,
+      nombre: datos.usuario.nombre,
+      correo: datos.usuario.correoElectronico,
+      correoElectronico: datos.usuario.correoElectronico,
+      rol: datos.usuario.rol,
+      estudiante: datos.estudiante,
+    });
   }
 
-  function cerrarSesion() {
+  async function cerrarSesion() {
+    if (token) {
+      try {
+        await solicitudApi(
+          '/autenticacion/cerrarsesion',
+          { method: 'POST' },
+          token,
+        );
+      } catch {
+        // La sesión local se elimina incluso si el servidor ya la invalidó.
+      }
+    }
+
+    await guardarToken(null);
     setUsuarioActual(null);
-    setPinPendiente(null);
   }
 
   return (
     <AutenticacionContext.Provider
       value={{
         usuarioActual,
+        token,
+        cargando,
         registrar,
         solicitarPin,
         iniciarSesion,

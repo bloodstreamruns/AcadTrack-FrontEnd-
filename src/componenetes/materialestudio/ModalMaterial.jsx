@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import {
-  ASIGNATURAS_ESTUDIO,
   TIPOS_DOCUMENTO_PERMITIDOS,
   TAMANO_MAXIMO_MB,
 } from './datosMaterialEstudio';
@@ -21,9 +20,11 @@ export default function ModalMaterial({
   alCerrar,
   alGuardar,
   materialConsulta,
+  asignaturas = [],
 }) {
   const [categoria, setCategoria] = useState('apunte'); // 'apunte' | 'archivo'
-  const [asignaturaId, setAsignaturaId] = useState(ASIGNATURAS_ESTUDIO[0]?.id || '');
+  const [asignaturaId, setAsignaturaId] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
   // Campos de Apuntes
   const [titulo, setTitulo] = useState('');
@@ -38,7 +39,7 @@ export default function ModalMaterial({
   useEffect(() => {
     if (!materialConsulta && visible) {
       setCategoria('apunte');
-      setAsignaturaId(ASIGNATURAS_ESTUDIO[0]?.id || '');
+      setAsignaturaId(asignaturas[0] ? String(asignaturas[0].id) : '');
       setTitulo('');
       setContenido('');
       setFecha(new Date().toISOString().split('T')[0]);
@@ -154,9 +155,9 @@ export default function ModalMaterial({
     );
   }
 
-  const validarYGuardar = () => {
+  const validarYGuardar = async () => {
     // Validación: Asignatura existente
-    const asignaturaObj = ASIGNATURAS_ESTUDIO.find((a) => a.id === asignaturaId);
+    const asignaturaObj = asignaturas.find((a) => String(a.id) === String(asignaturaId));
     if (!asignaturaObj) {
       Alert.alert('Validación', 'Debes seleccionar una asignatura existente.');
       return;
@@ -179,16 +180,22 @@ export default function ModalMaterial({
         return;
       }
 
-      alGuardar({
-        id: `mat-${Date.now()}`,
+      try {
+        setGuardando(true);
+        await alGuardar({
         categoria: 'apunte',
         titulo: tituloLimpio,
         contenido: contenido.trim(),
         fecha: fecha.trim() || new Date().toISOString().split('T')[0],
-        asignaturaId: asignaturaObj.id,
+        asignaturaId: Number(asignaturaObj.id),
         asignaturaNombre: asignaturaObj.nombre,
-      });
-      alCerrar();
+        });
+        alCerrar();
+      } catch (error) {
+        Alert.alert('No se pudo guardar', error.message);
+      } finally {
+        setGuardando(false);
+      }
     } else {
       // Validaciones de Archivos
       if (!nombreDoc.trim() || !archivoSeleccionado) {
@@ -205,22 +212,28 @@ export default function ModalMaterial({
         return;
       }
 
-      alGuardar({
-        id: `mat-${Date.now()}`,
+      try {
+        setGuardando(true);
+        await alGuardar({
         categoria: 'archivo',
         nombre: nombreDoc.trim(),
         tipoDocumento,
-        nombreArchivo: archivoSeleccionado.name,
+        archivo: archivoSeleccionado,
         uri: archivoSeleccionado.uri,
         mimeType: archivoSeleccionado.mimeType,
         tamanoMB: Number(
           (archivoSeleccionado.size / (1024 * 1024)).toFixed(2),
         ),
         fecha: new Date().toISOString().split('T')[0],
-        asignaturaId: asignaturaObj.id,
+        asignaturaId: Number(asignaturaObj.id),
         asignaturaNombre: asignaturaObj.nombre,
-      });
-      alCerrar();
+        });
+        alCerrar();
+      } catch (error) {
+        Alert.alert('No se pudo guardar', error.message);
+      } finally {
+        setGuardando(false);
+      }
     }
   };
 
@@ -269,19 +282,19 @@ export default function ModalMaterial({
           <ScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.etiqueta}>Asignatura *</Text>
             <View style={styles.grupoChips}>
-              {ASIGNATURAS_ESTUDIO.map((asig) => (
+              {asignaturas.map((asig) => (
                 <TouchableOpacity
                   key={asig.id}
                   style={[
                     styles.chip,
-                    asignaturaId === asig.id && styles.chipActivo,
+                    String(asignaturaId) === String(asig.id) && styles.chipActivo,
                   ]}
-                  onPress={() => setAsignaturaId(asig.id)}
+                  onPress={() => setAsignaturaId(String(asig.id))}
                 >
                   <Text
                     style={[
                       styles.textoChip,
-                      asignaturaId === asig.id && styles.textoChipActivo,
+                      String(asignaturaId) === String(asig.id) && styles.textoChipActivo,
                     ]}
                   >
                     {asig.nombre}
@@ -360,8 +373,8 @@ export default function ModalMaterial({
             <TouchableOpacity style={styles.btnCancelar} onPress={alCerrar}>
               <Text style={styles.textoCancelar}>Cancelar</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.btnGuardar} onPress={validarYGuardar}>
-              <Text style={styles.textoGuardar}>Guardar</Text>
+            <TouchableOpacity disabled={guardando} style={styles.btnGuardar} onPress={validarYGuardar}>
+              <Text style={styles.textoGuardar}>{guardando ? 'Guardando...' : 'Guardar'}</Text>
             </TouchableOpacity>
           </View>
         </View>

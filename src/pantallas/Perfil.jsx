@@ -14,6 +14,15 @@ export default function Perfil() {
     .slice(0, 2)
     .map((parte) => parte[0].toUpperCase())
     .join('');
+  const estudiante = usuarioActual?.estudiante;
+  const nombreEstudiante = estudiante
+    ? [
+      estudiante.primerNombre,
+      estudiante.segundoNombre,
+      estudiante.primerApellido,
+      estudiante.segundoApellido,
+    ].filter(Boolean).join(' ')
+    : usuarioActual?.nombre || '';
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -33,7 +42,7 @@ export default function Perfil() {
             <View style={styles.estadoFoto} />
           </View>
           <Text style={styles.nombre}>{usuarioActual?.nombre}</Text>
-          <Text style={styles.rol}>Estudiante</Text>
+          <Text style={styles.rol}>{usuarioActual?.rol || 'Estudiante'}</Text>
           <View style={styles.estadoCuenta}>
             <View style={styles.puntoEstado} />
             <Text style={styles.textoEstado}>Cuenta activa</Text>
@@ -41,20 +50,20 @@ export default function Perfil() {
         </View>
 
         <TarjetaSeccion icono="○" titulo="Información personal">
-          <FilaDato etiqueta="Nombres y apellidos" valor={usuarioActual?.nombre || ''} />
-          <FilaDato etiqueta="Número de identidad" valor="0801199912345" />
+          <FilaDato etiqueta="Nombres y apellidos" valor={nombreEstudiante} />
+          <FilaDato etiqueta="Número de identidad" valor={estudiante?.identidad || 'Sin registrar'} />
           <FilaDato
             etiqueta="Correo electrónico"
-            valor={usuarioActual?.correo || ''}
+            valor={usuarioActual?.correoElectronico || usuarioActual?.correo || ''}
             ultimo
           />
         </TarjetaSeccion>
 
         <TarjetaSeccion icono="▤" titulo="Información académica">
-          <FilaDato etiqueta="Número de cuenta" valor="2024001234" />
-          <FilaDato etiqueta="Carrera" valor="Ingeniería en Sistemas" />
-          <FilaDato etiqueta="Rol" valor="Estudiante" />
-          <FilaDato etiqueta="Estado de la cuenta" valor="Activa" ultimo />
+          <FilaDato etiqueta="Número de cuenta" valor={estudiante?.cuenta || 'Sin registrar'} />
+          <FilaDato etiqueta="Carrera" valor={estudiante?.carrera?.nombre || 'Sin asignar'} />
+          <FilaDato etiqueta="Rol" valor={usuarioActual?.rol || 'Estudiante'} />
+          <FilaDato etiqueta="Estado de la cuenta" valor={estudiante?.estado === false ? 'Inactiva' : 'Activa'} ultimo />
         </TarjetaSeccion>
 
         <Pressable

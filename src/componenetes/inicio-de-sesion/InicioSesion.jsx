@@ -18,23 +18,37 @@ export default function InicioSesion({ navigation, route }) {
   const [correo, setCorreo] = useState(route.params?.correo || '');
   const [contrasena, setContrasena] = useState('');
   const [pin, setPin] = useState('');
-  const [pinDemo, setPinDemo] = useState('');
   const [error, setError] = useState('');
+  const [solicitandoPin, setSolicitandoPin] = useState(false);
+  const [entrando, setEntrando] = useState(false);
+  const [pinSolicitado, setPinSolicitado] = useState(false);
 
-  function pedirPin() {
+  async function pedirPin() {
+    if (solicitandoPin) return;
     setError('');
-    setPinDemo('');
-    const resultado = solicitarPin(correo, contrasena);
-    if (resultado.error) {
-      setError(resultado.error);
-      return;
+    setPinSolicitado(false);
+    setSolicitandoPin(true);
+    try {
+      await solicitarPin(correo);
+      setPinSolicitado(true);
+    } catch (errorSolicitud) {
+      setError(errorSolicitud.message);
+    } finally {
+      setSolicitandoPin(false);
     }
-    setPinDemo(resultado.pin);
   }
 
-  function entrar() {
-    const mensajeError = iniciarSesion(correo, contrasena, pin);
-    setError(mensajeError || '');
+  async function entrar() {
+    if (entrando) return;
+    setError('');
+    setEntrando(true);
+    try {
+      await iniciarSesion(correo, contrasena, pin);
+    } catch (errorInicio) {
+      setError(errorInicio.message);
+    } finally {
+      setEntrando(false);
+    }
   }
 
   return (
@@ -97,18 +111,21 @@ export default function InicioSesion({ navigation, route }) {
             <Pressable
               accessibilityRole="button"
               onPress={pedirPin}
+              disabled={solicitandoPin}
               style={styles.botonSecundario}
             >
-              <Text style={styles.textoBotonSecundario}>Solicitar PIN</Text>
+              <Text style={styles.textoBotonSecundario}>
+                {solicitandoPin ? 'Enviando PIN...' : 'Solicitar PIN'}
+              </Text>
             </Pressable>
 
-            {pinDemo ? (
+            {pinSolicitado ? (
               <View style={styles.avisoDemo}>
                 <Text style={styles.textoAvisoDemo}>
-                  PIN de prueba: <Text style={styles.codigoPin}>{pinDemo}</Text>
+                  Revisa tu correo electrónico
                 </Text>
                 <Text style={styles.detalleAvisoDemo}>
-                  Aún no hay servicio de correo. Este código solo funciona en esta sesión.
+                  Se envió un PIN de seis dígitos a la cuenta registrada.
                 </Text>
               </View>
             ) : null}
@@ -133,9 +150,12 @@ export default function InicioSesion({ navigation, route }) {
             <Pressable
               accessibilityRole="button"
               onPress={entrar}
+              disabled={entrando}
               style={styles.botonPrincipal}
             >
-              <Text style={styles.textoBotonPrincipal}>Iniciar sesión</Text>
+              <Text style={styles.textoBotonPrincipal}>
+                {entrando ? 'Iniciando sesión...' : 'Iniciar sesión'}
+              </Text>
             </Pressable>
 
             <View style={styles.filaRegistro}>
@@ -150,7 +170,7 @@ export default function InicioSesion({ navigation, route }) {
             </View>
 
             <Text style={styles.notaDemo}>
-              Modo demostración: las cuentas no se guardan al cerrar la app.
+              La cuenta y la sesión se verifican mediante la API.
             </Text>
           </View>
         </ScrollView>

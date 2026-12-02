@@ -1,39 +1,185 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { apiCliente } from '../configuracion/api';
+import { useAdministracionAcademica } from '../componenetes/administracionAcademica/AdministracionAcademicaContext';
+import {
+  BotonAccion,
+  CampoFormulario,
+  ModalFormulario,
+  SelectorChips,
+} from '../componenetes/plantillas/ComponentesAcademicos';
 import NavegacionInferior from '../componenetes/plantillas/NavegacionInferior';
 import colores from '../componenetes/plantillas/colores';
 
 const pestañas = ['Horarios', 'Tareas', 'Evaluaciones'];
-const dias = [
-  { letra: 'L', fecha: '30' },
-  { letra: 'M', fecha: '1' },
-  { letra: 'X', fecha: '2' },
-  { letra: 'J', fecha: '3' },
-  { letra: 'V', fecha: '4' },
-  { letra: 'S', fecha: '5' },
-  { letra: 'D', fecha: '6' },
-];
-
-const clases = [
-  { hora: '08:00', fin: '09:30', codigo: 'IS-201', nombre: 'Estructuras de datos', lugar: 'Aula 204 · Carlos García', tono: colores.azul },
-  { hora: '10:00', fin: '11:30', codigo: 'IS-202', nombre: 'Bases de datos I', lugar: 'Laboratorio 2 · Ana Ruiz', tono: colores.verde },
-  { hora: '13:00', fin: '14:30', codigo: 'IS-301', nombre: 'Ingeniería de software', lugar: 'Aula 108 · Marta López', tono: colores.naranja },
-];
-
-const tareas = [
-  { tipo: 'ENTREGA', titulo: 'Proyecto de bases de datos', asignatura: 'Bases de datos I · IS-202', fecha: 'Martes, 1 dic. · 23:59', prioridad: 'Prioridad alta', icono: '▤', tono: '#FFF2DE', color: '#A86416' },
-  { tipo: 'TAREA', titulo: 'Ejercicios de árboles', asignatura: 'Estructuras de datos · IS-201', fecha: 'Jueves, 3 dic. · 18:00', prioridad: 'Prioridad media', icono: '✓', tono: colores.azulClaro, color: colores.azul },
-  { tipo: 'LECTURA', titulo: 'Capítulo 4: diseño de sistemas', asignatura: 'Ingeniería de software · IS-301', fecha: 'Viernes, 4 dic. · 20:00', prioridad: 'Prioridad baja', icono: '▧', tono: '#E5F5EE', color: '#287A56' },
-];
-
-const evaluaciones = [
-  { tipo: 'PARCIAL', titulo: 'Examen de estructuras', asignatura: 'Estructuras de datos · IS-201', fecha: 'Jueves, 3 de diciembre · 10:00', lugar: 'Aula 204' },
-  { tipo: 'PRESENTACIÓN', titulo: 'Defensa del proyecto', asignatura: 'Bases de datos I · IS-202', fecha: 'Lunes, 7 de diciembre · 13:30', lugar: 'Laboratorio 2' },
-];
 
 export default function HorariosActividades() {
+  const { asignaturas, periodos } = useAdministracionAcademica();
   const [pestañaActiva, setPestañaActiva] = useState('Horarios');
+  const [clases, setClases] = useState([]);
+  const [tareas, setTareas] = useState([]);
+  const [evaluaciones, setEvaluaciones] = useState([]);
+  const [errorApi, setErrorApi] = useState('');
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [diasForm, setDiasForm] = useState('');
+  const [horasForm, setHorasForm] = useState('');
+  const [aulasForm, setAulasForm] = useState('');
+  const [asignaturaForm, setAsignaturaForm] = useState('');
+  const [descripcionTarea, setDescripcionTarea] = useState('');
+  const [fechaTarea, setFechaTarea] = useState(new Date(Date.now() + 86400000).toISOString());
+  const [prioridadTarea, setPrioridadTarea] = useState('Media');
+  const [tituloEvaluacion, setTituloEvaluacion] = useState('');
+  const [tipoEvaluacion, setTipoEvaluacion] = useState('Examen');
+  const [fechaEvaluacion, setFechaEvaluacion] = useState(new Date(Date.now() + 86400000).toISOString());
+  const [asignaturaEvaluacion, setAsignaturaEvaluacion] = useState('');
+  const [periodoEvaluacion, setPeriodoEvaluacion] = useState('');
+
+  async function guardarNuevoRegistro() {
+    if (guardando) return;
+    let mensajeValidacion = '';
+    if (pestañaActiva === 'Horarios') {
+      if (!diasForm.trim() || !horasForm.trim() || !aulasForm.trim() || !asignaturaForm) {
+        mensajeValidacion = 'Completa los días, horario, aula y asignatura.';
+      }
+    } else if (pestañaActiva === 'Tareas') {
+      if (!descripcionTarea.trim() || Number.isNaN(Date.parse(fechaTarea))) {
+        mensajeValidacion = 'Escribe una descripción y una fecha de entrega válida.';
+      }
+    } else if (
+      !tituloEvaluacion.trim()
+      || Number.isNaN(Date.parse(fechaEvaluacion))
+      || !asignaturaEvaluacion
+      || !periodoEvaluacion
+    ) {
+      mensajeValidacion = 'Completa el título, fecha, asignatura y periodo de la evaluación.';
+    }
+
+    if (mensajeValidacion) {
+      Alert.alert('Revisa el formulario', mensajeValidacion);
+      return;
+    }
+
+    setGuardando(true);
+    try {
+      if (pestañaActiva === 'Horarios') {
+        const asignatura = asignaturas.find((item) => String(item.id) === asignaturaForm);
+        const { data } = await apiCliente.post('/horarios/horario', {
+          dias: diasForm.trim(),
+          horas: horasForm.trim(),
+          aulas: aulasForm.trim(),
+          asignatura: asignatura?.codigo || asignaturaForm,
+        });
+        const [hora = '', fin = ''] = String(data.horas).split(/[-–]/).map((parte) => parte.trim());
+        setClases((actuales) => [...actuales, {
+          ...data,
+          hora,
+          fin,
+          codigo: data.asignatura,
+          nombre: asignatura?.nombre || data.asignatura,
+          lugar: `${data.aulas} · ${data.dias}`,
+          tono: colores.azul,
+        }]);
+        setDiasForm('');
+        setHorasForm('');
+        setAulasForm('');
+        setAsignaturaForm('');
+      } else if (pestañaActiva === 'Tareas') {
+        const { data } = await apiCliente.post('/tareas/tareas', {
+          fechaEntrega: fechaTarea,
+          prioridad: prioridadTarea,
+          descripcion: descripcionTarea.trim(),
+          estado: 'Pendiente',
+        });
+        setTareas((actuales) => [...actuales, {
+          ...data,
+          tipo: 'TAREA',
+          titulo: data.descripcion,
+          asignatura: '',
+          fecha: formatearFecha(data.fechaEntrega),
+          prioridad: `Prioridad ${data.prioridad}`,
+          icono: '✓',
+          tono: colores.azulClaro,
+          color: colores.azul,
+        }]);
+        setDescripcionTarea('');
+      } else {
+        const { data } = await apiCliente.post('/evaluaciones', {
+          titulo: tituloEvaluacion.trim(),
+          tipo: tipoEvaluacion,
+          fecha: fechaEvaluacion,
+          asignaturaId: Number(asignaturaEvaluacion),
+          periodoId: Number(periodoEvaluacion),
+          estado: 'Pendiente',
+        });
+        setEvaluaciones((actuales) => [...actuales, {
+          ...data,
+          tipo: data.tipo.toLocaleUpperCase(),
+          asignatura: data.asignatura?.nombre || '',
+          fecha: formatearFecha(data.fecha, data.hora),
+        }]);
+        setTituloEvaluacion('');
+      }
+      setModalVisible(false);
+      setErrorApi('');
+    } catch (error) {
+      const mensaje = error.response?.data?.mensaje
+        || error.response?.data?.error
+        || error.response?.data?.errores?.map((item) => item.msg).join('\n')
+        || error.message;
+      setErrorApi(mensaje);
+      Alert.alert('No se pudo guardar', mensaje);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  useEffect(() => {
+    Promise.all([
+      apiCliente.get('/horarios/horarios'),
+      apiCliente.get('/tareas/tareas'),
+      apiCliente.get('/evaluaciones'),
+    ])
+      .then(([horariosRespuesta, tareasRespuesta, evaluacionesRespuesta]) => {
+        setClases(horariosRespuesta.data.map((horario, index) => {
+          const [hora = '', fin = ''] = String(horario.horas).split(/[-–]/).map((parte) => parte.trim());
+          return {
+            ...horario,
+            hora,
+            fin,
+            codigo: horario.asignatura,
+            nombre: horario.asignatura,
+            lugar: `${horario.aulas} · ${horario.dias}`,
+            tono: [colores.azul, colores.verde, colores.naranja][index % 3],
+          };
+        }));
+        setTareas(tareasRespuesta.data.map((tarea) => ({
+          ...tarea,
+          tipo: 'TAREA',
+          titulo: tarea.descripcion,
+          asignatura: '',
+          fecha: formatearFecha(tarea.fechaEntrega),
+          prioridad: `Prioridad ${tarea.prioridad}`,
+          icono: '✓',
+          tono: colores.azulClaro,
+          color: colores.azul,
+        })));
+        setEvaluaciones(evaluacionesRespuesta.data.map((evaluacion) => ({
+          ...evaluacion,
+          tipo: evaluacion.tipo.toLocaleUpperCase(),
+          titulo: evaluacion.titulo,
+          asignatura: evaluacion.asignatura?.nombre || '',
+          fecha: formatearFecha(evaluacion.fecha, evaluacion.hora),
+        })));
+        setErrorApi('');
+      })
+      .catch((error) => setErrorApi(
+        error.response?.data?.mensaje || error.response?.data?.error || error.message,
+      ))
+      .finally(() => setCargando(false));
+  }, []);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.contenedor}>
@@ -47,7 +193,7 @@ export default function HorariosActividades() {
         <View style={styles.aviso}>
           <Text style={styles.iconoAviso}>i</Text>
           <Text style={styles.textoAviso}>
-            Vista previa con datos de muestra. La sincronización y las acciones estarán disponibles más adelante.
+            {cargando ? 'Cargando datos desde la API...' : errorApi || 'Datos sincronizados desde la API.'}
           </Text>
         </View>
 
@@ -70,41 +216,26 @@ export default function HorariosActividades() {
 
         {pestañaActiva === 'Horarios' ? (
           <>
-            <View style={styles.encabezadoSemana}>
+            <View style={styles.encabezadoLista}>
               <View>
-                <Text style={styles.tituloSeccion}>Esta semana</Text>
-                <Text style={styles.detalleSemana}>30 de nov. – 6 de dic., 2026</Text>
+                <Text style={styles.tituloSeccion}>Horarios registrados</Text>
+                <Text style={styles.detalleSemana}>{clases.length} horarios sincronizados</Text>
               </View>
-              <View style={styles.navegacionSemana}>
-                <Text style={styles.flechaSemana}>‹</Text>
-                <Text style={styles.flechaSemana}>›</Text>
-              </View>
-            </View>
-            <View style={styles.tarjetaDias}>
-              {dias.map((dia, indice) => (
-                <View key={dia.fecha} style={styles.dia}>
-                  <Text style={[styles.letraDia, indice === 0 && styles.diaActivoTexto]}>{dia.letra}</Text>
-                  <View style={[styles.fechaDia, indice === 0 && styles.fechaDiaActiva]}>
-                    <Text style={[styles.numeroDia, indice === 0 && styles.diaActivoTexto]}>{dia.fecha}</Text>
-                  </View>
-                  <View style={[styles.puntoDia, [0, 2, 4].includes(indice) && styles.puntoDiaVisible]} />
-                </View>
-              ))}
             </View>
 
             <View style={styles.encabezadoLista}>
               <View>
-                <Text style={styles.tituloSeccion}>Lunes, 30 de noviembre</Text>
-                <Text style={styles.detalleSemana}>3 clases programadas</Text>
+                <Text style={styles.tituloSeccion}>Mis clases</Text>
+                <Text style={styles.detalleSemana}>Horarios guardados en la API.</Text>
               </View>
-              <View style={styles.botonAgregar}>
+              <Pressable accessibilityRole="button" onPress={() => setModalVisible(true)} style={styles.botonAgregar}>
                 <Text style={styles.mas}>+</Text>
                 <Text style={styles.textoAgregar}>Agregar</Text>
-              </View>
+              </Pressable>
             </View>
             <View style={styles.listaClases}>
               {clases.map((clase, indice) => (
-                <View key={clase.codigo} style={styles.filaClase}>
+                <View key={clase.id} style={styles.filaClase}>
                   <View style={styles.tiempoClase}>
                     <Text style={styles.horaClase}>{clase.hora}</Text>
                     <Text style={styles.finClase}>{clase.fin}</Text>
@@ -120,6 +251,9 @@ export default function HorariosActividades() {
                   </View>
                 </View>
               ))}
+              {!cargando && clases.length === 0 ? (
+                <Text style={styles.detalleSemana}>No hay horarios registrados.</Text>
+              ) : null}
             </View>
           </>
         ) : null}
@@ -129,19 +263,20 @@ export default function HorariosActividades() {
             <View style={styles.encabezadoLista}>
               <View>
                 <Text style={styles.tituloSeccion}>Tareas pendientes</Text>
-                <Text style={styles.detalleSemana}>3 actividades por completar</Text>
+                <Text style={styles.detalleSemana}>{tareas.length} tareas registradas</Text>
               </View>
-              <View style={styles.botonAgregar}>
+              <Pressable accessibilityRole="button" onPress={() => setModalVisible(true)} style={styles.botonAgregar}>
                 <Text style={styles.mas}>+</Text>
                 <Text style={styles.textoAgregar}>Agregar</Text>
-              </View>
+              </Pressable>
             </View>
             <View style={styles.filtros}>
               <View style={styles.filtroActivo}><Text style={styles.textoFiltroActivo}>Todas</Text></View>
               <View style={styles.filtro}><Text style={styles.textoFiltro}>Pendientes</Text></View>
               <View style={styles.filtro}><Text style={styles.textoFiltro}>Completadas</Text></View>
             </View>
-            {tareas.map((tarea) => <TarjetaActividad key={tarea.titulo} actividad={tarea} />)}
+            {tareas.map((tarea) => <TarjetaActividad key={tarea.id} actividad={tarea} />)}
+            {!cargando && tareas.length === 0 ? <Text style={styles.detalleSemana}>No hay tareas registradas.</Text> : null}
           </>
         ) : null}
 
@@ -150,15 +285,15 @@ export default function HorariosActividades() {
             <View style={styles.encabezadoLista}>
               <View>
                 <Text style={styles.tituloSeccion}>Próximas evaluaciones</Text>
-                <Text style={styles.detalleSemana}>Tus siguientes fechas importantes</Text>
+                <Text style={styles.detalleSemana}>{evaluaciones.length} evaluaciones registradas</Text>
               </View>
-              <View style={styles.botonAgregar}>
+              <Pressable accessibilityRole="button" onPress={() => setModalVisible(true)} style={styles.botonAgregar}>
                 <Text style={styles.mas}>+</Text>
                 <Text style={styles.textoAgregar}>Agregar</Text>
-              </View>
+              </Pressable>
             </View>
             {evaluaciones.map((evaluacion) => (
-              <View key={evaluacion.titulo} style={styles.tarjetaEvaluacion}>
+              <View key={evaluacion.id} style={styles.tarjetaEvaluacion}>
                 <View style={styles.iconoEvaluacion}>
                   <Text style={styles.simboloEvaluacion}>◷</Text>
                 </View>
@@ -172,14 +307,58 @@ export default function HorariosActividades() {
                 </View>
               </View>
             ))}
+            {!cargando && evaluaciones.length === 0 ? <Text style={styles.detalleSemana}>No hay evaluaciones registradas.</Text> : null}
           </>
         ) : null}
 
         <View style={styles.nota}>
-          <Text style={styles.textoNota}>Los horarios y actividades de esta pantalla son solo ilustrativos.</Text>
+          <Text style={styles.textoNota}>{errorApi ? `No se pudo sincronizar: ${errorApi}` : 'Los horarios y actividades se consultan desde la API.'}</Text>
         </View>
       </ScrollView>
       <NavegacionInferior />
+      <ModalFormulario
+        onClose={() => setModalVisible(false)}
+        titulo={`Agregar ${pestañaActiva === 'Horarios' ? 'horario' : pestañaActiva === 'Tareas' ? 'tarea' : 'evaluación'}`}
+        visible={modalVisible}
+      >
+        {pestañaActiva === 'Horarios' ? (
+          <>
+            <CampoFormulario etiqueta="Días (por ejemplo: Lunes, Miércoles)" valor={diasForm} onChangeText={setDiasForm} placeholder="Lunes, Miércoles" />
+            <CampoFormulario etiqueta="Horario (por ejemplo: 08:00-09:30)" valor={horasForm} onChangeText={setHorasForm} placeholder="08:00-09:30" />
+            <CampoFormulario etiqueta="Aula" valor={aulasForm} onChangeText={setAulasForm} placeholder="Aula 204" />
+            <SelectorChips
+              etiqueta="Asignatura"
+              valor={asignaturaForm}
+              onChange={setAsignaturaForm}
+              opciones={asignaturas.map((asignatura) => ({
+                etiqueta: `${asignatura.codigo} · ${asignatura.nombre}`,
+                valor: String(asignatura.id),
+              }))}
+            />
+          </>
+        ) : null}
+        {pestañaActiva === 'Tareas' ? (
+          <>
+            <CampoFormulario etiqueta="Descripción" valor={descripcionTarea} onChangeText={setDescripcionTarea} placeholder="Descripción de la tarea" multiline />
+            <CampoFormulario etiqueta="Fecha de entrega (ISO 8601)" valor={fechaTarea} onChangeText={setFechaTarea} placeholder="2026-12-10T23:59:00" />
+            <SelectorChips etiqueta="Prioridad" valor={prioridadTarea} onChange={setPrioridadTarea} opciones={['Alta', 'Media', 'Baja'].map((valor) => ({ etiqueta: valor, valor }))} />
+          </>
+        ) : null}
+        {pestañaActiva === 'Evaluaciones' ? (
+          <>
+            <CampoFormulario etiqueta="Título" valor={tituloEvaluacion} onChangeText={setTituloEvaluacion} placeholder="Primer examen parcial" />
+            <SelectorChips etiqueta="Tipo" valor={tipoEvaluacion} onChange={setTipoEvaluacion} opciones={['Examen', 'Prueba', 'Tarea', 'Exposicion', 'Proyecto', 'Practica', 'Otro'].map((valor) => ({ etiqueta: valor, valor }))} />
+            <CampoFormulario etiqueta="Fecha y hora (ISO 8601)" valor={fechaEvaluacion} onChangeText={setFechaEvaluacion} placeholder="2026-12-10T09:00:00" />
+            <SelectorChips etiqueta="Asignatura" valor={asignaturaEvaluacion} onChange={setAsignaturaEvaluacion} opciones={asignaturas.map((asignatura) => ({ etiqueta: asignatura.nombre, valor: String(asignatura.id) }))} />
+            <SelectorChips etiqueta="Periodo" valor={periodoEvaluacion} onChange={setPeriodoEvaluacion} opciones={periodos.map((periodo) => ({ etiqueta: `${periodo.periodoquecursa} ${periodo['año']}`, valor: String(periodo.id) }))} />
+          </>
+        ) : null}
+        <BotonAccion
+          deshabilitado={guardando}
+          onPress={guardarNuevoRegistro}
+          texto={guardando ? 'Guardando...' : 'Guardar en la API'}
+        />
+      </ModalFormulario>
     </SafeAreaView>
   );
 }
@@ -204,6 +383,15 @@ function TarjetaActividad({ actividad }) {
   );
 }
 
+function formatearFecha(fecha, hora) {
+  if (!fecha) return 'Sin fecha';
+  const valor = new Date(fecha);
+  if (Number.isNaN(valor.getTime())) return String(fecha);
+  const opciones = { day: 'numeric', month: 'short', year: 'numeric' };
+  const fechaLocal = valor.toLocaleDateString('es', opciones);
+  return hora ? `${fechaLocal} · ${hora}` : fechaLocal;
+}
+
 const styles = StyleSheet.create({
   contenedor: { backgroundColor: colores.fondo, flex: 1 },
   contenido: { paddingBottom: 22, paddingHorizontal: 20, paddingTop: 12 },
@@ -219,20 +407,8 @@ const styles = StyleSheet.create({
   pestañaActiva: { backgroundColor: colores.blanco, elevation: 2, shadowColor: colores.azulOscuro, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3 },
   textoPestaña: { color: colores.textoSecundario, fontSize: 11, fontWeight: '600' },
   textoPestañaActivo: { color: colores.azulOscuro, fontWeight: '700' },
-  encabezadoSemana: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 11 },
   tituloSeccion: { color: colores.texto, fontSize: 16, fontWeight: '800' },
   detalleSemana: { color: colores.textoSecundario, fontSize: 10, marginTop: 4 },
-  navegacionSemana: { flexDirection: 'row', gap: 7 },
-  flechaSemana: { backgroundColor: colores.blanco, borderColor: colores.borde, borderRadius: 10, borderWidth: 1, color: colores.azul, fontSize: 21, height: 34, lineHeight: 30, textAlign: 'center', width: 34 },
-  tarjetaDias: { backgroundColor: colores.blanco, borderColor: colores.borde, borderRadius: 16, borderWidth: 1, flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20, paddingHorizontal: 8, paddingVertical: 11 },
-  dia: { alignItems: 'center', flex: 1 },
-  letraDia: { color: colores.textoSecundario, fontSize: 10, fontWeight: '600' },
-  diaActivoTexto: { color: colores.blanco },
-  fechaDia: { alignItems: 'center', borderRadius: 12, height: 31, justifyContent: 'center', marginTop: 6, width: 31 },
-  fechaDiaActiva: { backgroundColor: colores.azul },
-  numeroDia: { color: colores.texto, fontSize: 11, fontWeight: '700' },
-  puntoDia: { backgroundColor: 'transparent', borderRadius: 2, height: 4, marginTop: 4, width: 4 },
-  puntoDiaVisible: { backgroundColor: colores.azul },
   encabezadoLista: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, marginTop: 2 },
   botonAgregar: { alignItems: 'center', backgroundColor: colores.azul, borderRadius: 12, flexDirection: 'row', minHeight: 38, paddingHorizontal: 10 },
   mas: { color: colores.blanco, fontSize: 19, marginRight: 4 },

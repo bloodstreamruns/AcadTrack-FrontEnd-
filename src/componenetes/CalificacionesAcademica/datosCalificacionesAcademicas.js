@@ -12,11 +12,14 @@ export const PERIODOS_DISPONIBLES = [
 ];
 
 export const TIPOS_EVALUACION = [
-  'Examen Parcial',
+  'Examen',
+  'Prueba',
+  'Tarea',
   'Proyecto',
-  'Tarea / Laboratorio',
-  'Exposición',
-  'Examen Final',
+  'Practica',
+  'Exposicion',
+  'Participacion',
+  'Otro',
 ];
 
 export const CALIFICACIONES_INICIALES = [

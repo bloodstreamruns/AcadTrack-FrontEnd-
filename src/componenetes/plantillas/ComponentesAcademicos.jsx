@@ -54,17 +54,6 @@ export function EtiquetaEstado({ estado, tono }) {
   );
 }
 
-export function BannerDemostracion() {
-  return (
-    <View style={styles.banner}>
-      <Text style={styles.bannerIcono}>i</Text>
-      <Text style={styles.bannerTexto}>
-        Modo demostración: los cambios se guardan solo en esta sesión. Falta enlazar estas pantallas con las rutas y la autenticación de la API.
-      </Text>
-    </View>
-  );
-}
-
 export function BotonAccion({ texto, onPress, secundario = false, deshabilitado = false }) {
   return (
     <Pressable
@@ -203,35 +192,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     textTransform: 'capitalize',
-  },
-  banner: {
-    alignItems: 'center',
-    backgroundColor: '#FFF7E8',
-    borderColor: '#F4E2BD',
-    borderRadius: 13,
-    borderWidth: 1,
-    flexDirection: 'row',
-    marginBottom: 17,
-    padding: 11,
-  },
-  bannerIcono: {
-    alignItems: 'center',
-    backgroundColor: colores.blanco,
-    borderRadius: 10,
-    color: '#A86416',
-    fontSize: 13,
-    fontWeight: '800',
-    height: 21,
-    lineHeight: 21,
-    marginRight: 9,
-    textAlign: 'center',
-    width: 21,
-  },
-  bannerTexto: {
-    color: '#805723',
-    flex: 1,
-    fontSize: 10,
-    lineHeight: 15,
   },
   boton: {
     alignItems: 'center',

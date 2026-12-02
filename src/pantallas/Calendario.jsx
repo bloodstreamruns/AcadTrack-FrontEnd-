@@ -1,12 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAutenticacion } from '../componenetes/inicio-de-sesion/AutenticacionContext';
+import { useAdministracionAcademica } from '../componenetes/administracionAcademica/AdministracionAcademicaContext';
+import { apiCliente } from '../configuracion/api';
 import {
-  asignaturasDemostracion,
-  eventosDemostracion,
-} from '../datos/datosDemostracion';
-import {
-  BannerDemostracion,
   BotonAccion,
   CampoFormulario,
   EtiquetaEstado,
@@ -32,7 +30,11 @@ const nombresMes = [
 const diasSemana = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 export default function Calendario() {
-  const [eventos, setEventos] = useState(eventosDemostracion);
+  const { usuarioActual } = useAutenticacion();
+  const { asignaturas } = useAdministracionAcademica();
+  const [eventos, setEventos] = useState([]);
+  const [errorApi, setErrorApi] = useState('');
+  const [cargando, setCargando] = useState(true);
   const [modo, setModo] = useState('mes');
   const [fechaSeleccionada, setFechaSeleccionada] = useState(hoy);
   const [mesVisible, setMesVisible] = useState(() => new Date());
@@ -46,6 +48,20 @@ export default function Calendario() {
   const [asignaturaId, setAsignaturaId] = useState('');
   const [estado, setEstado] = useState('Pendiente');
   const [minutosAntes, setMinutosAntes] = useState('30');
+
+  useEffect(() => {
+    const estudianteId = usuarioActual?.estudiante?.id;
+    if (!estudianteId) {
+      setCargando(false);
+      setErrorApi('Completa el perfil de estudiante para consultar el calendario.');
+      return;
+    }
+
+    apiCliente.get('/eventos', { params: { estudianteId } })
+      .then(({ data }) => setEventos(data))
+      .catch((error) => setErrorApi(error.response?.data?.error || error.message))
+      .finally(() => setCargando(false));
+  }, [usuarioActual?.estudiante?.id]);
 
   const eventosFecha = useMemo(
     () => eventos.filter((evento) => fechaLocal(new Date(evento.fechaInicio)) === fechaSeleccionada),
@@ -113,23 +129,37 @@ export default function Calendario() {
     }
 
     const nuevoEvento = {
-      id: Date.now(),
       titulo: titulo.trim(),
       tipo,
       fechaInicio: inicio.toISOString(),
       fechaFin: fin ? fin.toISOString() : null,
-      estudianteId: 1,
+      estudianteId: usuarioActual?.estudiante?.id,
       descripcion: descripcion.trim(),
       lugar: lugar.trim(),
       asignaturaId: asignaturaId ? Number(asignaturaId) : null,
       estado,
-      recordatorios: [{ minutosAntes: anticipacion }],
     };
-    setEventos((actuales) => [...actuales, nuevoEvento]);
-    setFechaSeleccionada(fechaLocal(inicio));
-    setMesVisible(new Date(inicio.getFullYear(), inicio.getMonth(), 1));
-    limpiarFormulario();
-    Alert.alert('Evento creado', 'Se guardó localmente en modo demostración.');
+    apiCliente.post('/eventos/guardar', nuevoEvento)
+      .then(async ({ data }) => {
+        if (anticipacion > 0) {
+          await apiCliente.post('/recordatorios/guardar', {
+            eventoId: data.id,
+            minutosAntes: anticipacion,
+          });
+        }
+        setEventos((actuales) => [...actuales, {
+          ...data,
+          recordatorios: anticipacion > 0 ? [{ minutosAntes: anticipacion }] : [],
+        }]);
+        setFechaSeleccionada(fechaLocal(inicio));
+        setMesVisible(new Date(inicio.getFullYear(), inicio.getMonth(), 1));
+        limpiarFormulario();
+        Alert.alert('Evento creado', 'El evento se guardó en la API.');
+      })
+      .catch((error) => {
+        setErrorApi(error.response?.data?.error || error.message);
+        Alert.alert('No se pudo guardar', error.response?.data?.error || error.message);
+      });
   }
 
   function limpiarFormulario() {
@@ -145,10 +175,24 @@ export default function Calendario() {
     setMinutosAntes('30');
   }
 
-  function cambiarEstadoEvento(id, nuevoEstado) {
-    setEventos((actuales) =>
-      actuales.map((evento) => (evento.id === id ? { ...evento, estado: nuevoEstado } : evento)),
-    );
+  async function cambiarEstadoEvento(id, nuevoEstado) {
+    const evento = eventos.find((item) => item.id === id);
+    if (!evento) return;
+    try {
+      const { data } = await apiCliente.put(`/eventos/actualizar?id=${id}`, {
+        titulo: evento.titulo,
+        descripcion: evento.descripcion,
+        tipo: evento.tipo,
+        fechaInicio: evento.fechaInicio,
+        fechaFin: evento.fechaFin,
+        lugar: evento.lugar,
+        estado: nuevoEstado,
+        asignaturaId: evento.asignaturaId,
+      });
+      setEventos((actuales) => actuales.map((item) => item.id === id ? data : item));
+    } catch (error) {
+      Alert.alert('No se pudo actualizar', error.response?.data?.error || error.message);
+    }
   }
 
   return (
@@ -159,7 +203,8 @@ export default function Calendario() {
           <Text style={styles.titulo}>Calendario</Text>
           <Text style={styles.subtitulo}>Organiza tus compromisos académicos y personales.</Text>
         </View>
-        <BannerDemostracion />
+        {errorApi ? <Text style={styles.errorApi}>{errorApi}</Text> : null}
+        {cargando ? <Text style={styles.estadoApi}>Cargando calendario...</Text> : null}
 
         <View style={styles.filaAcciones}>
           <SelectorChips
@@ -258,7 +303,7 @@ export default function Calendario() {
         {eventosFecha.length > 0 ? (
           eventosFecha.map((evento) => (
             <TarjetaEvento
-              asignatura={asignaturasDemostracion.find((item) => String(item.id) === String(evento.asignaturaId))}
+              asignatura={asignaturas.find((item) => String(item.id) === String(evento.asignaturaId))}
               evento={evento}
               key={evento.id}
               onCambiarEstado={cambiarEstadoEvento}
@@ -325,7 +370,7 @@ export default function Calendario() {
           onChange={setAsignaturaId}
           opciones={[
             { etiqueta: 'Ninguna', valor: '' },
-            ...asignaturasDemostracion.map((asignatura) => ({
+            ...            asignaturas.map((asignatura) => ({
               etiqueta: asignatura.codigo,
               valor: String(asignatura.id),
             })),
@@ -361,7 +406,7 @@ export default function Calendario() {
             valor={minutosAntes}
           />
         )}
-        <BotonAccion onPress={guardarEvento} texto="Guardar en demostración" />
+        <BotonAccion onPress={guardarEvento} texto="Guardar evento" />
       </ModalFormulario>
     </SafeAreaView>
   );
@@ -440,6 +485,8 @@ const styles = StyleSheet.create({
   marca: { color: colores.azul, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, marginBottom: 8 },
   titulo: { color: colores.texto, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
   subtitulo: { color: colores.textoSecundario, fontSize: 13, marginTop: 5 },
+  errorApi: { color: '#B54747', marginBottom: 8 },
+  estadoApi: { color: colores.textoSecundario, marginBottom: 8 },
   filaAcciones: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
   botonNuevo: { backgroundColor: colores.azul, borderRadius: 13, marginLeft: 8, paddingHorizontal: 12, paddingVertical: 11 },
   textoBotonNuevo: { color: colores.blanco, fontSize: 11, fontWeight: '700' },

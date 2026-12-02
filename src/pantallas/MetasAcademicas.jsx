@@ -1,12 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAutenticacion } from '../componenetes/inicio-de-sesion/AutenticacionContext';
+import { useAdministracionAcademica } from '../componenetes/administracionAcademica/AdministracionAcademicaContext';
+import { apiCliente } from '../configuracion/api';
 import {
-  asignaturasDemostracion,
-  metasDemostracion,
-} from '../datos/datosDemostracion';
-import {
-  BannerDemostracion,
   BotonAccion,
   CampoFormulario,
   EtiquetaEstado,
@@ -20,7 +18,11 @@ import colores from '../componenetes/plantillas/colores';
 const hoy = fechaLocal(new Date());
 
 export default function MetasAcademicas() {
-  const [metas, setMetas] = useState(metasDemostracion);
+  const { usuarioActual } = useAutenticacion();
+  const { asignaturas } = useAdministracionAcademica();
+  const [metas, setMetas] = useState([]);
+  const [errorApi, setErrorApi] = useState('');
+  const [cargando, setCargando] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
   const [metaProgreso, setMetaProgreso] = useState(null);
   const [titulo, setTitulo] = useState('');
@@ -32,6 +34,20 @@ export default function MetasAcademicas() {
   const [asignaturaId, setAsignaturaId] = useState('');
   const [nuevoProgreso, setNuevoProgreso] = useState('');
 
+  useEffect(() => {
+    const estudianteId = usuarioActual?.estudiante?.id;
+    if (!estudianteId) {
+      setCargando(false);
+      setErrorApi('Completa el perfil de estudiante para usar tus metas.');
+      return;
+    }
+
+    apiCliente.get('/metas', { params: { estudianteId } })
+      .then(({ data }) => setMetas(data))
+      .catch((error) => setErrorApi(error.response?.data?.error || error.message))
+      .finally(() => setCargando(false));
+  }, [usuarioActual?.estudiante?.id]);
+
   const activas = metas.filter((meta) => meta.estado !== 'Cancelada');
   const completadas = metas.filter((meta) => meta.estado === 'Cumplida').length;
   const avancePromedio = activas.length
@@ -40,7 +56,7 @@ export default function MetasAcademicas() {
     )
     : 0;
 
-  function crearMeta() {
+  async function crearMeta() {
     const objetivo = Number(valorObjetivo);
     const actual = Number(valorActual);
     const fechaTope = new Date(`${fechaLimite}T00:00:00`);
@@ -73,26 +89,27 @@ export default function MetasAcademicas() {
       return;
     }
 
-    setMetas((actuales) => [
-      ...actuales,
-      {
-        id: Date.now(),
+    try {
+      const { data } = await apiCliente.post('/metas/guardar', {
         titulo: titulo.trim(),
+        descripcion: '',
         fechaInicio: fechaInicio || hoy,
         fechaLimite,
         valorObjetivo: objetivo,
         valorActual: actual,
         unidad: unidad.trim() || 'unidades',
-        estudianteId: 1,
+        estudianteId: usuarioActual?.estudiante?.id,
         asignaturaId: asignaturaId ? Number(asignaturaId) : null,
-        estado: estadoCalculado(actual, objetivo),
-      },
-    ]);
-    limpiarFormulario();
-    Alert.alert('Meta creada', 'Se guardó localmente en modo demostración.');
+      });
+      setMetas((actuales) => [...actuales, data]);
+      limpiarFormulario();
+      Alert.alert('Meta creada', 'La meta se guardó correctamente.');
+    } catch (error) {
+      Alert.alert('No se pudo crear la meta', error.response?.data?.error || error.message);
+    }
   }
 
-  function guardarProgreso() {
+  async function guardarProgreso() {
     if (!metaProgreso || metaProgreso.estado === 'Cancelada') {
       Alert.alert('Meta no disponible', 'No se puede actualizar una meta cancelada.');
       return;
@@ -104,20 +121,17 @@ export default function MetasAcademicas() {
       return;
     }
 
-    setMetas((actuales) =>
-      actuales.map((meta) =>
-        meta.id === metaProgreso.id
-          ? {
-            ...meta,
-            valorActual: valor,
-            estado: estadoCalculado(valor, meta.valorObjetivo),
-          }
-          : meta,
-      ),
-    );
-    setMetaProgreso(null);
-    setNuevoProgreso('');
-    Alert.alert('Progreso actualizado', 'El cambio se guardó localmente en modo demostración.');
+    try {
+      const { data } = await apiCliente.put(`/metas/progreso?id=${metaProgreso.id}`, {
+        valorActual: valor,
+      });
+      setMetas((actuales) => actuales.map((meta) => meta.id === data.id ? data : meta));
+      setMetaProgreso(null);
+      setNuevoProgreso('');
+      Alert.alert('Progreso actualizado', 'El cambio se guardó correctamente.');
+    } catch (error) {
+      Alert.alert('No se pudo guardar el progreso', error.response?.data?.error || error.message);
+    }
   }
 
   function cancelarMeta(meta) {
@@ -129,12 +143,15 @@ export default function MetasAcademicas() {
       {
         text: 'Cancelar meta',
         style: 'destructive',
-        onPress: () => {
-          setMetas((actuales) =>
-            actuales.map((item) =>
-              item.id === meta.id ? { ...item, estado: 'Cancelada' } : item,
-            ),
-          );
+        onPress: async () => {
+          try {
+            const { data } = await apiCliente.put(`/metas/cancelar?id=${meta.id}`, {
+              cancelada: true,
+            });
+            setMetas((actuales) => actuales.map((item) => item.id === data.id ? data : item));
+          } catch (error) {
+            Alert.alert('No se pudo cancelar', error.response?.data?.error || error.message);
+          }
         },
       },
     ]);
@@ -159,7 +176,8 @@ export default function MetasAcademicas() {
           <Text style={styles.titulo}>Metas académicas</Text>
           <Text style={styles.subtitulo}>Define objetivos y mide tu progreso paso a paso.</Text>
         </View>
-        <BannerDemostracion />
+        {errorApi ? <Text style={styles.errorApi}>{errorApi}</Text> : null}
+        {cargando ? <Text style={styles.errorApi}>Cargando metas...</Text> : null}
 
         <View style={styles.tarjetaResumen}>
           <View style={styles.filaResumen}>
@@ -190,7 +208,7 @@ export default function MetasAcademicas() {
         {metas.length ? (
           metas.map((meta) => (
             <TarjetaMeta
-              asignatura={asignaturasDemostracion.find((item) => String(item.id) === String(meta.asignaturaId))}
+              asignatura={asignaturas.find((item) => String(item.id) === String(meta.asignaturaId))}
               key={meta.id}
               meta={meta}
               onActualizar={() => {
@@ -208,7 +226,7 @@ export default function MetasAcademicas() {
         )}
         <View style={styles.nota}>
           <Text style={styles.notaTexto}>
-            El estado y porcentaje de una meta los calcula la API. El estado se muestra aquí a partir del progreso local de demostración.
+            El estado y porcentaje se calculan y persisten en la API.
           </Text>
         </View>
       </ScrollView>
@@ -227,14 +245,14 @@ export default function MetasAcademicas() {
           onChange={setAsignaturaId}
           opciones={[
             { etiqueta: 'Ninguna', valor: '' },
-            ...asignaturasDemostracion.map((asignatura) => ({
+            ...asignaturas.map((asignatura) => ({
               etiqueta: asignatura.codigo,
               valor: String(asignatura.id),
             })),
           ]}
           valor={asignaturaId}
         />
-        <BotonAccion onPress={crearMeta} texto="Crear en demostración" />
+        <BotonAccion onPress={crearMeta} texto="Crear meta" />
       </ModalFormulario>
 
       <ModalFormulario
@@ -347,6 +365,7 @@ const styles = StyleSheet.create({
   marca: { color: colores.azul, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, marginBottom: 8 },
   titulo: { color: colores.texto, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
   subtitulo: { color: colores.textoSecundario, fontSize: 13, marginTop: 5 },
+  errorApi: { color: '#B54747', marginBottom: 10 },
   tarjetaResumen: { backgroundColor: colores.azulOscuro, borderRadius: 18, marginBottom: 20, padding: 17 },
   filaResumen: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
   etiquetaResumen: { color: '#B9D2EF', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },

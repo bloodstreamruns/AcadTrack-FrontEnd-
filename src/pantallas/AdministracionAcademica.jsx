@@ -34,6 +34,8 @@ export default function AdministracionAcademica() {
     eliminarCarrera,
     eliminarAsignatura,
     eliminarPeriodo,
+    errorApi,
+    cargando,
   } = useAdministracionAcademica();
 
   const registrosPorSeccion = useMemo(() => ({
@@ -80,7 +82,7 @@ export default function AdministracionAcademica() {
         {
           etiqueta: 'Asignaturas',
           valor: periodo.asignaturaIds
-            .map((id) => asignaturas.find((asignatura) => asignatura.id === id)?.nombre)
+          .map((id) => asignaturas.find((asignatura) => String(asignatura.id) === String(id))?.nombre)
             .filter(Boolean)
             .join(', '),
         },
@@ -146,7 +148,7 @@ export default function AdministracionAcademica() {
     setFormularioVisible(true);
   }
 
-  function guardarRegistro(datos, id) {
+  async function guardarRegistro(datos, id) {
     if (seccionActiva === 'Carreras') {
       return guardarCarrera(datos, id);
     }
@@ -169,14 +171,14 @@ export default function AdministracionAcademica() {
         {
           text: 'Eliminar',
           style: 'destructive',
-          onPress: () => {
+          onPress: async () => {
             let error;
             if (seccionActiva === 'Carreras') {
-              error = eliminarCarrera();
+              error = await eliminarCarrera(registroSeleccionado.id);
             } else if (seccionActiva === 'Asignaturas') {
-              error = eliminarAsignatura(registroSeleccionado.id);
+              error = await eliminarAsignatura(registroSeleccionado.id);
             } else {
-              error = eliminarPeriodo(registroSeleccionado.id);
+              error = await eliminarPeriodo(registroSeleccionado.id);
             }
 
             if (error) {
@@ -211,6 +213,10 @@ export default function AdministracionAcademica() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {errorApi ? (
+          <Text style={styles.errorApi}>Error al cargar desde la API: {errorApi}</Text>
+        ) : null}
+        {cargando ? <Text style={styles.estadoApi}>Sincronizando datos...</Text> : null}
         <View style={styles.encabezado}>
           <Text style={styles.marca}>HOMEROOM</Text>
           <Text style={styles.titulo}>Administración académica</Text>
@@ -330,6 +336,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
   },
+  errorApi: { color: '#B54747', marginBottom: 10 },
+  estadoApi: { color: colores.textoSecundario, marginBottom: 10 },
   encabezado: {
     marginBottom: 20,
   },

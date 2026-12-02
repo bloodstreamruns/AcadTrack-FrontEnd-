@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,19 +13,62 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAutenticacion } from './AutenticacionContext';
 import colores from '../plantillas/colores';
+import { solicitudApi } from '../../configuracion/api';
 
 export default function Registro({ navigation }) {
   const { registrar } = useAutenticacion();
-  const [nombre, setNombre] = useState('');
+  const [primerNombre, setPrimerNombre] = useState('');
+  const [segundoNombre, setSegundoNombre] = useState('');
+  const [primerApellido, setPrimerApellido] = useState('');
+  const [segundoApellido, setSegundoApellido] = useState('');
   const [correo, setCorreo] = useState('');
+  const [identidad, setIdentidad] = useState('');
+  const [cuenta, setCuenta] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [error, setError] = useState('');
+  const [creando, setCreando] = useState(false);
+  const [carreras, setCarreras] = useState([]);
+  const [carreraId, setCarreraId] = useState('');
+  const [selectorCarreraVisible, setSelectorCarreraVisible] = useState(false);
+  const [cargandoCarreras, setCargandoCarreras] = useState(true);
 
-  function crearCuenta() {
+  useEffect(() => {
+    let activa = true;
+    solicitudApi('/autenticacion/carreras-registro')
+      .then((resultado) => {
+        if (activa) setCarreras(resultado);
+      })
+      .catch((errorCarreras) => {
+        if (activa) setError(errorCarreras.message);
+      })
+      .finally(() => {
+        if (activa) setCargandoCarreras(false);
+      });
+
+    return () => {
+      activa = false;
+    };
+  }, []);
+
+  async function crearCuenta() {
+    if (creando) return;
     setError('');
-    if (!nombre.trim() || !correo.trim() || !contrasena || !confirmacion) {
+    if (
+      !primerNombre.trim() ||
+      !primerApellido.trim() ||
+      !correo.trim() ||
+      !identidad.trim() ||
+      !cuenta.trim() ||
+      !contrasena ||
+      !confirmacion ||
+      !carreraId
+    ) {
       setError('Completa todos los campos.');
+      return;
+    }
+    if (!/^\d{13}$/.test(identidad)) {
+      setError('La identidad debe contener exactamente 13 dígitos.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
@@ -40,13 +84,32 @@ export default function Registro({ navigation }) {
       return;
     }
 
-    const mensajeError = registrar({ nombre, correo, contrasena });
-    if (mensajeError) {
-      setError(mensajeError);
-      return;
+    setCreando(true);
+    try {
+      const nombre = [
+        primerNombre,
+        segundoNombre,
+        primerApellido,
+        segundoApellido,
+      ].filter((parte) => parte.trim()).join(' ');
+      await registrar({
+        nombre,
+        correoElectronico: correo.trim().toLowerCase(),
+        contrasena,
+        identidad,
+        cuenta: cuenta.trim(),
+        primerNombre: primerNombre.trim(),
+        segundoNombre: segundoNombre.trim() || null,
+        primerApellido: primerApellido.trim(),
+        segundoApellido: segundoApellido.trim() || null,
+        carreraId: Number(carreraId),
+      });
+      navigation.replace('InicioSesion', { correo: correo.trim() });
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setCreando(false);
     }
-
-    navigation.replace('InicioSesion', { correo: correo.trim() });
   }
 
   return (
@@ -75,15 +138,45 @@ export default function Registro({ navigation }) {
             </Text>
           </View>
 
-          <Text style={styles.etiqueta}>Nombre completo</Text>
+          <Text style={styles.etiqueta}>Primer nombre</Text>
           <TextInput
             autoCapitalize="words"
             autoComplete="name"
-            onChangeText={setNombre}
-            placeholder="Tu nombre y apellido"
+            onChangeText={setPrimerNombre}
+            placeholder="Tu primer nombre"
             placeholderTextColor="#9AA6B2"
             style={styles.campo}
-            value={nombre}
+            value={primerNombre}
+          />
+
+          <Text style={styles.etiqueta}>Segundo nombre (opcional)</Text>
+          <TextInput
+            autoCapitalize="words"
+            onChangeText={setSegundoNombre}
+            placeholder="Segundo nombre"
+            placeholderTextColor="#9AA6B2"
+            style={styles.campo}
+            value={segundoNombre}
+          />
+
+          <Text style={styles.etiqueta}>Primer apellido</Text>
+          <TextInput
+            autoCapitalize="words"
+            onChangeText={setPrimerApellido}
+            placeholder="Tu primer apellido"
+            placeholderTextColor="#9AA6B2"
+            style={styles.campo}
+            value={primerApellido}
+          />
+
+          <Text style={styles.etiqueta}>Segundo apellido (opcional)</Text>
+          <TextInput
+            autoCapitalize="words"
+            onChangeText={setSegundoApellido}
+            placeholder="Segundo apellido"
+            placeholderTextColor="#9AA6B2"
+            style={styles.campo}
+            value={segundoApellido}
           />
 
           <Text style={styles.etiqueta}>Correo electrónico</Text>
@@ -97,6 +190,42 @@ export default function Registro({ navigation }) {
             style={styles.campo}
             value={correo}
           />
+
+          <Text style={styles.etiqueta}>Número de identidad (13 dígitos)</Text>
+          <TextInput
+            keyboardType="number-pad"
+            maxLength={13}
+            onChangeText={(valor) => setIdentidad(valor.replace(/\D/g, ''))}
+            placeholder="0000000000000"
+            placeholderTextColor="#9AA6B2"
+            style={styles.campo}
+            value={identidad}
+          />
+
+          <Text style={styles.etiqueta}>Número de cuenta</Text>
+          <TextInput
+            autoCapitalize="characters"
+            onChangeText={setCuenta}
+            placeholder="Tu número de cuenta"
+            placeholderTextColor="#9AA6B2"
+            style={styles.campo}
+            value={cuenta}
+          />
+
+          <Text style={styles.etiqueta}>Carrera</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={cargandoCarreras || carreras.length === 0}
+            onPress={() => setSelectorCarreraVisible(true)}
+            style={styles.campo}
+          >
+            <Text style={styles.textoCarrera}>
+              {cargandoCarreras
+                ? 'Cargando carreras...'
+                : carreras.find((carrera) => String(carrera.id) === carreraId)?.nombre ||
+                  (carreras.length ? 'Selecciona tu carrera' : 'No hay carreras disponibles')}
+            </Text>
+          </Pressable>
 
           <Text style={styles.etiqueta}>Contraseña</Text>
           <TextInput
@@ -129,18 +258,52 @@ export default function Registro({ navigation }) {
           <Pressable
             accessibilityRole="button"
             onPress={crearCuenta}
+            disabled={creando}
             style={styles.botonPrincipal}
           >
-            <Text style={styles.textoBoton}>Crear cuenta</Text>
+            <Text style={styles.textoBoton}>
+              {creando ? 'Creando cuenta...' : 'Crear cuenta'}
+            </Text>
           </Pressable>
 
           <View style={styles.nota}>
             <Text style={styles.textoNota}>
-              Registro de demostración: por ahora la cuenta existe solo mientras la app permanezca abierta.
+              Se crearán tu cuenta y tu perfil de estudiante en la base de datos.
             </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setSelectorCarreraVisible(false)}
+        transparent
+        visible={selectorCarreraVisible}
+      >
+        <View style={styles.fondoSelector}>
+          <View style={styles.contenidoSelector}>
+            <Text style={styles.tituloSelector}>Selecciona tu carrera</Text>
+            <ScrollView>
+              {carreras.map((carrera) => (
+                <Pressable
+                  accessibilityRole="button"
+                  key={carrera.id}
+                  onPress={() => {
+                    setCarreraId(String(carrera.id));
+                    setSelectorCarreraVisible(false);
+                  }}
+                  style={styles.opcionCarrera}
+                >
+                  <Text style={styles.nombreCarrera}>{carrera.nombre}</Text>
+                  <Text style={styles.gradoCarrera}>{carrera.grado}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Pressable onPress={() => setSelectorCarreraVisible(false)}>
+              <Text style={styles.cerrarSelector}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -166,6 +329,24 @@ const styles = StyleSheet.create({
     minHeight: 50,
     paddingHorizontal: 14,
   },
+  textoCarrera: { color: colores.texto, fontSize: 15, paddingVertical: 14 },
+  fondoSelector: {
+    backgroundColor: '#00000066',
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  contenidoSelector: {
+    backgroundColor: colores.blanco,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '75%',
+    padding: 22,
+  },
+  tituloSelector: { color: colores.texto, fontSize: 18, fontWeight: '800', marginBottom: 12 },
+  opcionCarrera: { borderBottomColor: colores.borde, borderBottomWidth: 1, paddingVertical: 14 },
+  nombreCarrera: { color: colores.texto, fontSize: 15, fontWeight: '700' },
+  gradoCarrera: { color: colores.textoSecundario, fontSize: 12, marginTop: 4 },
+  cerrarSelector: { color: colores.azul, fontSize: 14, fontWeight: '700', paddingTop: 16, textAlign: 'center' },
   error: { color: '#B54747', fontSize: 12, marginTop: 10 },
   botonPrincipal: {
     alignItems: 'center',

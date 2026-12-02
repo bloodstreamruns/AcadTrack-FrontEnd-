@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -11,29 +11,76 @@ import GraficasRendimiento from '../componenetes/CalificacionesAcademica/Grafica
 import PestanasCalificaciones from '../componenetes/CalificacionesAcademica/PestanasCalificaciones';
 import TarjetaCalificacion from '../componenetes/CalificacionesAcademica/TarjetaCalificacion';
 import TarjetaPromedioAcademico from '../componenetes/CalificacionesAcademica/TarjetaPromedioAcademico';
-import {
-  ASIGNATURAS_DISPONIBLES,
-  CALIFICACIONES_INICIALES,
-  PERIODOS_DISPONIBLES,
-} from '../componenetes/CalificacionesAcademica/datosCalificacionesAcademicas';
+import ModalCalificacion from '../componenetes/CalificacionesAcademica/ModalCalificacion';
+import { useAdministracionAcademica } from '../componenetes/administracionAcademica/AdministracionAcademicaContext';
+import { apiCliente } from '../configuracion/api';
 import NavegacionInferior from '../componenetes/plantillas/NavegacionInferior';
 import colores from '../componenetes/plantillas/colores';
 
 export default function CalificacionesAcademico() {
+  const { asignaturas, periodos } = useAdministracionAcademica();
+  const [calificacionesApi, setCalificacionesApi] = useState([]);
+  const [errorApi, setErrorApi] = useState('');
+  const [cargando, setCargando] = useState(true);
   const [pestanaActiva, setPestanaActiva] = useState('calificaciones');
   const [filtroAsignatura, setFiltroAsignatura] = useState('todas');
   const [filtroPeriodo, setFiltroPeriodo] = useState('todos');
+  const [modalVisible, setModalVisible] = useState(false);
+
+  async function guardarCalificacion(datos) {
+    try {
+      const { data } = await apiCliente.post('/calificaciones', datos);
+      setCalificacionesApi((actuales) => [{
+        ...data,
+        nombreEvaluacion: data.nombre,
+        tipoEvaluacion: data.tipo,
+        asignaturaId: String(data.asignaturaId),
+        asignaturaNombre: data.asignatura?.nombre || '',
+        periodoId: String(data.periodoId),
+        periodoNombre: data.periodo
+          ? `${data.periodo.periodoquecursa} ${data.periodo['año']}`
+          : '',
+        notaObtenida: Number(data.nota),
+        notaMaxima: Number(data.notaMaxima),
+        observaciones: data.observacion,
+      }, ...actuales]);
+    } catch (error) {
+      throw new Error(error.response?.data?.mensaje || error.response?.data?.error || error.message);
+    }
+  }
+
+  useEffect(() => {
+    apiCliente.get('/calificaciones')
+      .then(({ data }) => {
+        setCalificacionesApi(data.map((item) => ({
+          ...item,
+          nombreEvaluacion: item.nombre,
+          tipoEvaluacion: item.tipo,
+          asignaturaId: String(item.asignaturaId),
+          asignaturaNombre: item.asignatura?.nombre || '',
+          periodoId: String(item.periodoId),
+          periodoNombre: item.periodo
+            ? `${item.periodo.periodoquecursa} ${item.periodo['año']}`
+            : '',
+          notaObtenida: Number(item.nota),
+          notaMaxima: Number(item.notaMaxima),
+          observaciones: item.observacion,
+        })));
+      })
+      .catch((error) => setErrorApi(error.response?.data?.mensaje || error.message))
+      .finally(() => setCargando(false));
+  }, []);
 
   const calificacionesFiltradas = useMemo(
     () =>
-      CALIFICACIONES_INICIALES.filter((item) => {
+      calificacionesApi.filter((item) => {
         const coincideAsignatura =
-          filtroAsignatura === 'todas' || item.asignaturaId === filtroAsignatura;
+          filtroAsignatura === 'todas' || String(item.asignaturaId) === filtroAsignatura;
         const coincidePeriodo =
-          filtroPeriodo === 'todos' || item.periodoId === filtroPeriodo;
+          filtroPeriodo === 'todos' || String(item.periodoId) === filtroPeriodo;
         return coincideAsignatura && coincidePeriodo;
       }).slice().sort((a, b) => b.fecha.localeCompare(a.fecha)),
-    [filtroAsignatura, filtroPeriodo],
+    [calificacionesApi, filtroAsignatura, filtroPeriodo],
   );
 
   return (
@@ -47,9 +94,18 @@ export default function CalificacionesAcademico() {
           <Text style={styles.subtitulo}>
             Consulta tus calificaciones e historial académico.
           </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => setModalVisible(true)}
+            style={styles.botonRegistrar}
+          >
+            <Text style={styles.textoBotonRegistrar}>+ Registrar calificación</Text>
+          </TouchableOpacity>
         </View>
+        {errorApi ? <Text style={styles.errorApi}>{errorApi}</Text> : null}
+        {cargando ? <Text style={styles.errorApi}>Cargando calificaciones...</Text> : null}
 
-        <TarjetaPromedioAcademico calificaciones={CALIFICACIONES_INICIALES} />
+        <TarjetaPromedioAcademico calificaciones={calificacionesApi} />
 
         <PestanasCalificaciones
           pestanaActiva={pestanaActiva}
@@ -77,23 +133,23 @@ export default function CalificacionesAcademico() {
                 Todas
               </Text>
             </TouchableOpacity>
-            {ASIGNATURAS_DISPONIBLES.map((asignatura) => (
+            {asignaturas.map((asignatura) => (
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityState={{
-                  selected: filtroAsignatura === asignatura.id,
+                  selected: filtroAsignatura === String(asignatura.id),
                 }}
                 key={asignatura.id}
                 style={[
                   styles.filtroChip,
-                  filtroAsignatura === asignatura.id && styles.filtroActivo,
+                  filtroAsignatura === String(asignatura.id) && styles.filtroActivo,
                 ]}
-                onPress={() => setFiltroAsignatura(asignatura.id)}
+                onPress={() => setFiltroAsignatura(String(asignatura.id))}
               >
                 <Text
                   style={[
                     styles.textoFiltro,
-                    filtroAsignatura === asignatura.id && styles.textoFiltroActivo,
+                    filtroAsignatura === String(asignatura.id) && styles.textoFiltroActivo,
                   ]}
                 >
                   {asignatura.nombre}
@@ -124,24 +180,24 @@ export default function CalificacionesAcademico() {
                 Todos
               </Text>
             </TouchableOpacity>
-            {PERIODOS_DISPONIBLES.map((periodo) => (
+            {periodos.map((periodo) => (
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityState={{ selected: filtroPeriodo === periodo.id }}
+                accessibilityState={{ selected: filtroPeriodo === String(periodo.id) }}
                 key={periodo.id}
                 style={[
                   styles.filtroChip,
-                  filtroPeriodo === periodo.id && styles.filtroActivo,
+                  filtroPeriodo === String(periodo.id) && styles.filtroActivo,
                 ]}
                 onPress={() => setFiltroPeriodo(periodo.id)}
               >
                 <Text
                   style={[
                     styles.textoFiltro,
-                    filtroPeriodo === periodo.id && styles.textoFiltroActivo,
+                    filtroPeriodo === String(periodo.id) && styles.textoFiltroActivo,
                   ]}
                 >
-                  {periodo.nombre}
+                  {periodo.periodoquecursa} {periodo['año']}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -152,7 +208,7 @@ export default function CalificacionesAcademico() {
           <View style={styles.historial}>
             <GraficasRendimiento
               calificaciones={calificacionesFiltradas}
-              asignaturas={ASIGNATURAS_DISPONIBLES}
+              asignaturas={asignaturas}
             />
             <Text style={styles.tituloSeccion}>Historial de evaluaciones</Text>
           </View>
@@ -173,6 +229,13 @@ export default function CalificacionesAcademico() {
         )}
       </ScrollView>
       <NavegacionInferior />
+      <ModalCalificacion
+        visible={modalVisible}
+        alCerrar={() => setModalVisible(false)}
+        alGuardar={guardarCalificacion}
+        asignaturas={asignaturas}
+        periodos={periodos}
+      />
     </SafeAreaView>
   );
 }
@@ -182,6 +245,7 @@ const styles = StyleSheet.create({
     backgroundColor: colores.fondo,
     flex: 1,
   },
+  errorApi: { color: '#B54747', marginBottom: 10 },
   contenido: {
     paddingBottom: 16,
     paddingHorizontal: 18,
@@ -200,6 +264,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 4,
   },
+  botonRegistrar: {
+    alignSelf: 'flex-start',
+    backgroundColor: colores.azul,
+    borderRadius: 10,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  textoBotonRegistrar: { color: colores.blanco, fontSize: 12, fontWeight: '700' },
   seccionFiltros: {
     marginBottom: 16,
   },

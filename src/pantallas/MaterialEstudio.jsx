@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Platform,
   View,
   Text,
   TextInput,
@@ -9,10 +10,10 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ASIGNATURAS_ESTUDIO,
-  MATERIALES_INICIALES,
-} from '../componenetes/materialestudio/datosMaterialEstudio';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import { useAdministracionAcademica } from '../componenetes/administracionAcademica/AdministracionAcademicaContext';
+import { API_URL, apiCliente, apiClienteArchivos } from '../configuracion/api';
 import PestanasMaterial from '../componenetes/materialestudio/PestanasMaterial';
 import TarjetaMaterial from '../componenetes/materialestudio/TarjetaMaterial';
 import ModalMaterial from '../componenetes/materialestudio/ModalMaterial';
@@ -20,13 +21,108 @@ import NavegacionInferior from '../componenetes/plantillas/NavegacionInferior';
 import colores from '../componenetes/plantillas/colores';
 
 export default function MaterialEstudio() {
-  const [materiales, setMateriales] = useState(MATERIALES_INICIALES);
+  const { asignaturas } = useAdministracionAcademica();
+  const [materiales, setMateriales] = useState([]);
+  const [errorApi, setErrorApi] = useState('');
+  const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState('');
   const [filtroAsignatura, setFiltroAsignatura] = useState('todas');
   const [filtroTipo, setFiltroTipo] = useState('todos');
   const [categoriaActiva, setCategoriaActiva] = useState('apunte');
   const [modalVisible, setModalVisible] = useState(false);
   const [materialConsulta, setMaterialConsulta] = useState(null);
+
+  const asignaturasEstudio = useMemo(() => asignaturas.map((asignatura) => ({
+    id: String(asignatura.id),
+    nombre: asignatura.nombre,
+  })), [asignaturas]);
+
+  const cargarMateriales = async () => {
+    setCargando(true);
+    try {
+      const [{ data: apuntes }, { data: archivos }] = await Promise.all([
+        apiCliente.get('/apuntes'),
+        apiCliente.get('/archivos'),
+      ]);
+      const asignaturaNombre = (id) =>
+        asignaturas.find((item) => String(item.id) === String(id))?.nombre || '';
+      setMateriales([
+        ...apuntes.map((apunte) => ({
+          ...apunte,
+          categoria: 'apunte',
+          asignaturaNombre: asignaturaNombre(apunte.asignaturaId),
+        })),
+        ...archivos.map((archivo) => ({
+          ...archivo,
+          categoria: 'archivo',
+          fecha: archivo.fechaSubida,
+          asignaturaNombre: asignaturaNombre(archivo.asignaturaId),
+          tipoDocumento: archivo.tipoDocumento === 'Presentación'
+            ? 'PowerPoint'
+            : archivo.tipoDocumento,
+          tamanoMB: archivo.tamanoBytes
+            ? Number((archivo.tamanoBytes / (1024 * 1024)).toFixed(2))
+            : null,
+        })),
+      ]);
+      setErrorApi('');
+    } catch (error) {
+      setErrorApi(error.response?.data?.error || error.response?.data?.mensaje || error.message);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  useEffect(() => {
+    cargarMateriales();
+  }, [asignaturas]);
+
+  const agregarMaterial = async (nuevoMaterial) => {
+    if (nuevoMaterial.categoria === 'apunte') {
+      const { data } = await apiCliente.post('/apuntes/guardar', {
+        titulo: nuevoMaterial.titulo,
+        contenido: nuevoMaterial.contenido,
+        fecha: nuevoMaterial.fecha,
+        asignaturaId: nuevoMaterial.asignaturaId,
+      });
+      setMateriales((prev) => [{
+        ...data.apunte,
+        categoria: 'apunte',
+        asignaturaNombre: nuevoMaterial.asignaturaNombre,
+      }, ...prev]);
+    } else {
+      const formData = new FormData();
+      formData.append('nombre', nuevoMaterial.nombre);
+      formData.append(
+        'tipoDocumento',
+        nuevoMaterial.tipoDocumento === 'PowerPoint'
+          ? 'Presentación'
+          : nuevoMaterial.tipoDocumento,
+      );
+      formData.append('asignaturaId', String(nuevoMaterial.asignaturaId));
+      formData.append('archivo', {
+        uri: nuevoMaterial.archivo.uri,
+        name: nuevoMaterial.archivo.name,
+        type: nuevoMaterial.archivo.mimeType || 'application/octet-stream',
+      });
+      const { data } = await apiClienteArchivos.post('/archivos/guardar', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setMateriales((prev) => [{
+        ...data.archivo,
+        categoria: 'archivo',
+        fecha: data.archivo.fechaSubida,
+        asignaturaNombre: nuevoMaterial.asignaturaNombre,
+        tipoDocumento: nuevoMaterial.tipoDocumento,
+        tamanoMB: nuevoMaterial.tamanoMB,
+      }, ...prev]);
+    }
+
+    setCategoriaActiva(nuevoMaterial.categoria);
+    setFiltroTipo('todos');
+    setFiltroAsignatura('todas');
+    setBusqueda('');
+  };
 
   const materialesFiltrados = materiales.filter((item) => {
     const textoPrincipal =
@@ -40,7 +136,7 @@ export default function MaterialEstudio() {
 
     const coincideCategoria = item.categoria === categoriaActiva;
     const coincideAsignatura =
-      filtroAsignatura === 'todas' || item.asignaturaId === filtroAsignatura;
+      filtroAsignatura === 'todas' || String(item.asignaturaId) === filtroAsignatura;
 
     const coincideTipo =
       categoriaActiva !== 'archivo' ||
@@ -55,29 +151,41 @@ export default function MaterialEstudio() {
     );
   });
 
-  const agregarMaterial = (nuevoMaterial) => {
-    setMateriales((prev) => [nuevoMaterial, ...prev]);
-    setCategoriaActiva(nuevoMaterial.categoria);
-    setFiltroTipo('todos');
-    setFiltroAsignatura('todas');
-    setBusqueda('');
-  };
-
   const manejarConsulta = (item) => {
     setMaterialConsulta(item);
     setModalVisible(true);
   };
 
-  const manejarDescarga = (item) => {
-    if (item.categoria !== 'archivo' || !item.nombreArchivo) {
+  const manejarDescarga = async (item) => {
+    if (item.categoria !== 'archivo' || !item.id || !item.nombreArchivo) {
       Alert.alert('Archivo no disponible', 'Este material no tiene un archivo asociado.');
       return;
     }
 
-    Alert.alert(
-      'Descarga no disponible',
-      'El registro no tiene un enlace al archivo para iniciar la descarga.',
-    );
+    try {
+      const url = `${API_URL}/archivos/descargar?id=${item.id}`;
+      const autorizacion = apiCliente.defaults.headers.common.Authorization;
+      if (Platform.OS === 'web') {
+        const { data: blob } = await apiClienteArchivos.get(url, { responseType: 'blob' });
+        const enlace = document.createElement('a');
+        enlace.href = URL.createObjectURL(blob);
+        enlace.download = item.nombreArchivo;
+        enlace.click();
+        URL.revokeObjectURL(enlace.href);
+      } else {
+        const destino = `${FileSystem.cacheDirectory}${item.nombreArchivo}`;
+        const descargado = await FileSystem.downloadAsync(url, destino, {
+          headers: autorizacion ? { Authorization: autorizacion } : {},
+        });
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(descargado.uri);
+        } else {
+          Alert.alert('Descarga completada', descargado.uri);
+        }
+      }
+    } catch (error) {
+      Alert.alert('No se pudo descargar', error.response?.data?.mensaje || error.message);
+    }
   };
 
   const manejarEliminacion = (id) => {
@@ -86,8 +194,20 @@ export default function MaterialEstudio() {
       {
         text: 'Eliminar',
         style: 'destructive',
-        onPress: () =>
-          setMateriales((prev) => prev.filter((item) => item.id !== id)),
+        onPress: async () => {
+          const item = materiales.find((material) => material.id === id);
+          if (!item) return;
+          try {
+            if (item.categoria === 'apunte') {
+              await apiCliente.delete(`/apuntes/eliminar?id=${id}`);
+            } else {
+              await apiCliente.delete(`/archivos/eliminar?id=${id}`);
+            }
+            setMateriales((prev) => prev.filter((material) => material.id !== id));
+          } catch (error) {
+            Alert.alert('No se pudo eliminar', error.response?.data?.error || error.message);
+          }
+        },
       },
     ]);
   };
@@ -100,6 +220,8 @@ export default function MaterialEstudio() {
             <Text style={styles.titulo}>Mis materiales</Text>
             <Text style={styles.subtitulo}>Apuntes y documentos académicos</Text>
           </View>
+          {errorApi ? <Text style={styles.errorApi}>{errorApi}</Text> : null}
+          {cargando ? <Text style={styles.estadoApi}>Cargando materiales...</Text> : null}
           <TouchableOpacity
             accessibilityRole="button"
             style={styles.botonAgregar}
@@ -179,7 +301,7 @@ export default function MaterialEstudio() {
                 Todas
               </Text>
             </TouchableOpacity>
-            {ASIGNATURAS_ESTUDIO.map((asig) => (
+            {asignaturasEstudio.map((asig) => (
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityState={{ selected: filtroAsignatura === asig.id }}
@@ -234,6 +356,7 @@ export default function MaterialEstudio() {
         }}
         alGuardar={agregarMaterial}
         materialConsulta={materialConsulta}
+        asignaturas={asignaturasEstudio}
       />
     </SafeAreaView>
   );
@@ -255,6 +378,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
+  errorApi: { color: '#B54747', marginBottom: 8 },
+  estadoApi: { color: colores.textoSecundario, marginBottom: 8 },
   tituloContenedor: {
     flex: 1,
     marginRight: 8,

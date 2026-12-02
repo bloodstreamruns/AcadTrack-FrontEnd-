@@ -89,7 +89,7 @@ export default function FormularioRegistro({
     );
   }
 
-  function guardar() {
+  async function guardar() {
     const codigoLimpio = codigo.trim();
     const nombreLimpio = nombre.trim();
     const descripcionLimpia = descripcion.trim();
@@ -100,7 +100,7 @@ export default function FormularioRegistro({
         return;
       }
 
-      const error = onGuardar(
+      const error = await onGuardar(
         {
           codigo: codigoLimpio,
           nombre: nombreLimpio,
@@ -133,7 +133,7 @@ export default function FormularioRegistro({
         return;
       }
 
-      const error = onGuardar(
+      const error = await onGuardar(
         {
           codigo: codigoLimpio,
           nombre: nombreLimpio,
@@ -182,7 +182,7 @@ export default function FormularioRegistro({
       const periodo = periodosDisponibles.find(
         (opcion) => opcion.valor === numeroPeriodo,
       );
-      const error = onGuardar(
+      const error = await onGuardar(
         {
           numeroPeriodo: Number(numeroPeriodo),
           periodoquecursa: periodo.etiqueta,
@@ -202,7 +202,7 @@ export default function FormularioRegistro({
 
     Alert.alert(
       'Registro guardado',
-      'El cambio quedó disponible en esta sesión de la aplicación.',
+      'El cambio se guardó correctamente en la API.',
     );
     onClose();
   }

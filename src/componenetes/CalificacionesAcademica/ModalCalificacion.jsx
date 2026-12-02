@@ -10,8 +10,6 @@ import {
   Alert,
 } from 'react-native';
 import {
-  ASIGNATURAS_DISPONIBLES,
-  PERIODOS_DISPONIBLES,
   TIPOS_EVALUACION,
 } from './datosCalificacionesAcademicas';
 
@@ -20,6 +18,8 @@ export default function ModalCalificacion({
   alCerrar,
   alGuardar,
   calificacionEditar,
+  asignaturas = [],
+  periodos = [],
 }) {
   const [nombreEvaluacion, setNombreEvaluacion] = useState('');
   const [tipoEvaluacion, setTipoEvaluacion] = useState(TIPOS_EVALUACION[0]);
@@ -34,8 +34,8 @@ export default function ModalCalificacion({
     if (calificacionEditar) {
       setNombreEvaluacion(calificacionEditar.nombreEvaluacion);
       setTipoEvaluacion(calificacionEditar.tipoEvaluacion);
-      setAsignaturaId(calificacionEditar.asignaturaId);
-      setPeriodoId(calificacionEditar.periodoId);
+      setAsignaturaId(String(calificacionEditar.asignaturaId));
+      setPeriodoId(String(calificacionEditar.periodoId));
       setNotaObtenida(String(calificacionEditar.notaObtenida));
       setNotaMaxima(String(calificacionEditar.notaMaxima));
       setFecha(calificacionEditar.fecha);
@@ -43,8 +43,8 @@ export default function ModalCalificacion({
     } else {
       setNombreEvaluacion('');
       setTipoEvaluacion(TIPOS_EVALUACION[0]);
-      setAsignaturaId(ASIGNATURAS_DISPONIBLES[0]?.id || '');
-      setPeriodoId(PERIODOS_DISPONIBLES[0]?.id || '');
+      setAsignaturaId(asignaturas[0] ? String(asignaturas[0].id) : '');
+      setPeriodoId(periodos[0] ? String(periodos[0].id) : '');
       setNotaObtenida('');
       setNotaMaxima('');
       setFecha(new Date().toISOString().split('T')[0]);
@@ -52,7 +52,7 @@ export default function ModalCalificacion({
     }
   }, [calificacionEditar, visible]);
 
-  const manejarGuardado = () => {
+  const manejarGuardado = async () => {
     const obtenida = parseFloat(notaObtenida);
     const maxima = parseFloat(notaMaxima);
 
@@ -62,8 +62,8 @@ export default function ModalCalificacion({
     }
 
     // Validación: Verificar asignatura y periodo
-    const asignaturaObj = ASIGNATURAS_DISPONIBLES.find((a) => a.id === asignaturaId);
-    const periodoObj = PERIODOS_DISPONIBLES.find((p) => p.id === periodoId);
+    const asignaturaObj = asignaturas.find((a) => String(a.id) === String(asignaturaId));
+    const periodoObj = periodos.find((p) => String(p.id) === String(periodoId));
     if (!asignaturaObj || !periodoObj) {
       Alert.alert('Validación', 'Debes seleccionar una asignatura y un periodo válidos.');
       return;
@@ -87,20 +87,21 @@ export default function ModalCalificacion({
       return;
     }
 
-    alGuardar({
-      id: calificacionEditar ? calificacionEditar.id : `cal-${Date.now()}`,
-      nombreEvaluacion: nombreEvaluacion.trim(),
-      tipoEvaluacion,
-      asignaturaId: asignaturaObj.id,
-      asignaturaNombre: asignaturaObj.nombre,
-      periodoId: periodoObj.id,
-      periodoNombre: periodoObj.nombre,
-      notaObtenida: obtenida,
+    try {
+      await alGuardar({
+      nombre: nombreEvaluacion.trim(),
+      tipo: tipoEvaluacion,
+      asignaturaId: Number(asignaturaObj.id),
+      periodoId: Number(periodoObj.id),
+      nota: obtenida,
       notaMaxima: maxima,
       fecha: fecha.trim() || new Date().toISOString().split('T')[0],
-      observaciones: observaciones.trim(),
-    });
-    alCerrar();
+      observacion: observaciones.trim(),
+      });
+      alCerrar();
+    } catch (error) {
+      Alert.alert('No se pudo guardar', error.message);
+    }
   };
 
   return (
@@ -142,16 +143,16 @@ export default function ModalCalificacion({
 
             <Text style={styles.etiqueta}>Asignatura *</Text>
             <View style={styles.grupoOpciones}>
-              {ASIGNATURAS_DISPONIBLES.map((asig) => (
+              {asignaturas.map((asig) => (
                 <TouchableOpacity
                   key={asig.id}
-                  style={[styles.chip, asignaturaId === asig.id && styles.chipActivo]}
-                  onPress={() => setAsignaturaId(asig.id)}
+                  style={[styles.chip, String(asignaturaId) === String(asig.id) && styles.chipActivo]}
+                  onPress={() => setAsignaturaId(String(asig.id))}
                 >
                   <Text
                     style={[
                       styles.textoChip,
-                      asignaturaId === asig.id && styles.textoChipActivo,
+                      String(asignaturaId) === String(asig.id) && styles.textoChipActivo,
                     ]}
                   >
                     {asig.nombre}
@@ -162,19 +163,19 @@ export default function ModalCalificacion({
 
             <Text style={styles.etiqueta}>Periodo *</Text>
             <View style={styles.grupoOpciones}>
-              {PERIODOS_DISPONIBLES.map((per) => (
+              {periodos.map((per) => (
                 <TouchableOpacity
                   key={per.id}
-                  style={[styles.chip, periodoId === per.id && styles.chipActivo]}
-                  onPress={() => setPeriodoId(per.id)}
+                  style={[styles.chip, String(periodoId) === String(per.id) && styles.chipActivo]}
+                  onPress={() => setPeriodoId(String(per.id))}
                 >
                   <Text
                     style={[
                       styles.textoChip,
-                      periodoId === per.id && styles.textoChipActivo,
+                      String(periodoId) === String(per.id) && styles.textoChipActivo,
                     ]}
                   >
-                    {per.nombre}
+                    {per.periodoquecursa} {per['año']}
                   </Text>
                 </TouchableOpacity>
               ))}

@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { calificacionesDemostracion } from '../datos/datosDemostracion';
 import { useAdministracionAcademica } from '../componenetes/administracionAcademica/AdministracionAcademicaContext';
+import { apiCliente } from '../configuracion/api';
 import {
-  BannerDemostracion,
   BotonAccion,
   EtiquetaEstado,
   ModalFormulario,
@@ -34,12 +33,25 @@ export default function MatriculaPensum() {
   const [modalVisible, setModalVisible] = useState(false);
   const [asignaturaNueva, setAsignaturaNueva] = useState('');
   const [estadoNuevo, setEstadoNuevo] = useState('pendiente');
+  const [calificaciones, setCalificaciones] = useState([]);
+  const [errorApi, setErrorApi] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
     if (!periodos.some((periodo) => String(periodo.id) === String(periodoId))) {
       setPeriodoId(periodos[0] ? String(periodos[0].id) : '');
     }
   }, [periodoId, periodos]);
+
+  useEffect(() => {
+    if (!periodoId) {
+      setCalificaciones([]);
+      return;
+    }
+    apiCliente.get('/calificaciones', { params: { periodoId } })
+      .then(({ data }) => setCalificaciones(data))
+      .catch((error) => setErrorApi(error.response?.data?.mensaje || error.message));
+  }, [periodoId]);
 
   const periodoActivo = periodos.find(
     (periodo) => String(periodo.id) === String(periodoId),
@@ -52,10 +64,10 @@ export default function MatriculaPensum() {
       const asignatura = asignaturas.find(
         (item) => String(item.id) === String(matricula.asignatura_id),
       );
-      const calificaciones = calificacionesDemostracion.filter(
+      const calificacionesMateria = calificaciones.filter(
         (item) => String(item.asignaturaId) === String(matricula.asignatura_id),
       );
-      return { ...matricula, asignatura, calificaciones };
+      return { ...matricula, asignatura, calificaciones: calificacionesMateria };
     })
     .filter((matricula) => matricula.asignatura);
 
@@ -89,13 +101,15 @@ export default function MatriculaPensum() {
     ]),
   );
 
-  function agregarAsignatura() {
+  async function agregarAsignatura() {
     if (!periodoId || !asignaturaNueva) {
       Alert.alert('Selecciona una asignatura', 'Elige una materia disponible antes de continuar.');
       return;
     }
 
-    const error = agregarAsignaturaAlPeriodo(periodoId, asignaturaNueva, estadoNuevo);
+    setGuardando(true);
+    const error = await agregarAsignaturaAlPeriodo(periodoId, asignaturaNueva, estadoNuevo);
+    setGuardando(false);
     if (error) {
       Alert.alert('No se pudo agregar', error);
       return;
@@ -110,13 +124,12 @@ export default function MatriculaPensum() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.contenedor}>
       <ScrollView contentContainerStyle={styles.contenido} showsVerticalScrollIndicator={false}>
+        {errorApi ? <Text style={styles.detalleVacio}>{errorApi}</Text> : null}
         <View style={styles.encabezado}>
           <Text style={styles.marca}>HOMEROOM</Text>
           <Text style={styles.titulo}>Matrícula y pensum</Text>
           <Text style={styles.subtitulo}>Consulta tus materias y el avance de tu carrera.</Text>
         </View>
-
-        <BannerDemostracion />
 
         {periodos.length > 0 ? (
           <SelectorChips
@@ -213,7 +226,7 @@ export default function MatriculaPensum() {
                 {matricula.calificaciones.length ? (
                   <Text style={styles.detalle} numberOfLines={1}>
                     {matricula.calificaciones
-                      .map((calificacion) => `${calificacion.nombre}: ${calificacion.valor}${calificacion.valorMaximo ? `/${calificacion.valorMaximo}` : ''}`)
+                      .map((calificacion) => `${calificacion.nombre}: ${calificacion.nota}${calificacion.notaMaxima ? `/${calificacion.notaMaxima}` : ''}`)
                       .join(' · ')}
                   </Text>
                 ) : (
@@ -312,7 +325,7 @@ export default function MatriculaPensum() {
         <BotonAccion
           deshabilitado={disponibles.length === 0}
           onPress={agregarAsignatura}
-          texto="Agregar al periodo"
+          texto={guardando ? 'Guardando...' : 'Agregar al periodo'}
         />
       </ModalFormulario>
     </SafeAreaView>
