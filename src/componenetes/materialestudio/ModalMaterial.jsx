@@ -14,6 +14,7 @@ import {
   TIPOS_DOCUMENTO_PERMITIDOS,
   TAMANO_MAXIMO_MB,
 } from './datosMaterialEstudio';
+import { esFechaISOValida } from '../plantillas/ComponentesAcademicos';
 
 export default function ModalMaterial({
   visible,
@@ -39,10 +40,10 @@ export default function ModalMaterial({
   useEffect(() => {
     if (!materialConsulta && visible) {
       setCategoria('apunte');
-      setAsignaturaId(asignaturas[0] ? String(asignaturas[0].id) : '');
+      setAsignaturaId('');
       setTitulo('');
       setContenido('');
-      setFecha(new Date().toISOString().split('T')[0]);
+      setFecha('');
       setNombreDoc('');
       setTipoDocumento('');
       setArchivoSeleccionado(null);
@@ -179,6 +180,10 @@ export default function ModalMaterial({
         Alert.alert('Validación', 'El contenido del apunte es obligatorio.');
         return;
       }
+      if (!esFechaISOValida(fecha.trim())) {
+        Alert.alert('Validación', 'Ingresa una fecha válida con el formato AAAA-MM-DD.');
+        return;
+      }
 
       try {
         setGuardando(true);
@@ -186,7 +191,7 @@ export default function ModalMaterial({
         categoria: 'apunte',
         titulo: tituloLimpio,
         contenido: contenido.trim(),
-        fecha: fecha.trim() || new Date().toISOString().split('T')[0],
+        fecha: fecha.trim(),
         asignaturaId: Number(asignaturaObj.id),
         asignaturaNombre: asignaturaObj.nombre,
         });
@@ -322,12 +327,12 @@ export default function ModalMaterial({
                   placeholder="Escribe tus apuntes aquí..."
                 />
 
-                <Text style={styles.etiqueta}>Fecha</Text>
+                <Text style={styles.etiqueta}>Fecha (AAAA-MM-DD) *</Text>
                 <TextInput
                   style={styles.input}
                   value={fecha}
                   onChangeText={setFecha}
-                  placeholder="2026-11-29"
+                  placeholder="AAAA-MM-DD"
                 />
               </>
             ) : (

@@ -26,11 +26,12 @@ export default function MetasAcademicas() {
   const [modalVisible, setModalVisible] = useState(false);
   const [metaProgreso, setMetaProgreso] = useState(null);
   const [titulo, setTitulo] = useState('');
-  const [fechaInicio, setFechaInicio] = useState(hoy);
+  const [descripcion, setDescripcion] = useState('');
+  const [fechaInicio, setFechaInicio] = useState('');
   const [fechaLimite, setFechaLimite] = useState('');
   const [valorObjetivo, setValorObjetivo] = useState('');
-  const [valorActual, setValorActual] = useState('0');
-  const [unidad, setUnidad] = useState('unidades');
+  const [valorActual, setValorActual] = useState('');
+  const [unidad, setUnidad] = useState('');
   const [asignaturaId, setAsignaturaId] = useState('');
   const [nuevoProgreso, setNuevoProgreso] = useState('');
 
@@ -57,6 +58,11 @@ export default function MetasAcademicas() {
     : 0;
 
   async function crearMeta() {
+    if (!usuarioActual?.estudiante?.id) {
+      Alert.alert('Estudiante requerido', 'Completa el perfil de estudiante antes de crear una meta.');
+      return;
+    }
+
     const objetivo = Number(valorObjetivo);
     const actual = Number(valorActual);
     const fechaTope = new Date(`${fechaLimite}T00:00:00`);
@@ -72,10 +78,9 @@ export default function MetasAcademicas() {
       return;
     }
     if (
-      fechaInicio &&
-      (!esFechaISOValida(fechaInicio) ||
-        Number.isNaN(fechaInicioMeta.getTime()) ||
-        fechaTope < fechaInicioMeta)
+      !esFechaISOValida(fechaInicio) ||
+      Number.isNaN(fechaInicioMeta.getTime()) ||
+      fechaTope < fechaInicioMeta
     ) {
       Alert.alert('Rango de fechas inválido', 'La fecha límite no puede ser anterior a la fecha de inicio.');
       return;
@@ -84,22 +89,26 @@ export default function MetasAcademicas() {
       Alert.alert('Objetivo inválido', 'El valor objetivo debe ser un entero mayor o igual a 1.');
       return;
     }
-    if (!Number.isFinite(actual) || actual < 0 || actual > objetivo) {
+    if (valorActual.trim() === '' || !Number.isFinite(actual) || actual < 0 || actual > objetivo) {
       Alert.alert('Progreso inválido', 'El valor actual debe ser no negativo y no superar el objetivo.');
+      return;
+    }
+    if (!unidad.trim()) {
+      Alert.alert('Unidad obligatoria', 'Ingresa la unidad de medida de la meta.');
       return;
     }
 
     try {
       const { data } = await apiCliente.post('/metas/guardar', {
         titulo: titulo.trim(),
-        descripcion: '',
-        fechaInicio: fechaInicio || hoy,
+        descripcion: descripcion.trim(),
+        fechaInicio,
         fechaLimite,
         valorObjetivo: objetivo,
         valorActual: actual,
-        unidad: unidad.trim() || 'unidades',
-        estudianteId: usuarioActual?.estudiante?.id,
-        asignaturaId: asignaturaId ? Number(asignaturaId) : null,
+        unidad: unidad.trim(),
+        estudianteId: Number(usuarioActual.estudiante.id),
+        ...(asignaturaId ? { asignaturaId: Number(asignaturaId) } : {}),
       });
       setMetas((actuales) => [...actuales, data]);
       limpiarFormulario();
@@ -160,11 +169,12 @@ export default function MetasAcademicas() {
   function limpiarFormulario() {
     setModalVisible(false);
     setTitulo('');
-    setFechaInicio(hoy);
+    setDescripcion('');
+    setFechaInicio('');
     setFechaLimite('');
     setValorObjetivo('');
-    setValorActual('0');
-    setUnidad('unidades');
+    setValorActual('');
+    setUnidad('');
     setAsignaturaId('');
   }
 
@@ -235,11 +245,12 @@ export default function MetasAcademicas() {
 
       <ModalFormulario onClose={limpiarFormulario} titulo="Crear meta académica" visible={modalVisible}>
         <CampoFormulario etiqueta="Título (3–150 caracteres)" maxLength={150} onChangeText={setTitulo} placeholder="Ej. Completar 20 ejercicios" valor={titulo} />
-        <CampoFormulario etiqueta="Fecha de inicio (AAAA-MM-DD)" onChangeText={setFechaInicio} placeholder={hoy} valor={fechaInicio} />
-        <CampoFormulario etiqueta="Fecha límite (AAAA-MM-DD)" onChangeText={setFechaLimite} placeholder="2026-12-15" valor={fechaLimite} />
+        <CampoFormulario etiqueta="Descripción" multiline onChangeText={setDescripcion} placeholder="Detalles de la meta académica" valor={descripcion} />
+        <CampoFormulario etiqueta="Fecha de inicio (AAAA-MM-DD)" onChangeText={setFechaInicio} placeholder="AAAA-MM-DD" valor={fechaInicio} />
+        <CampoFormulario etiqueta="Fecha límite (AAAA-MM-DD)" onChangeText={setFechaLimite} placeholder="AAAA-MM-DD" valor={fechaLimite} />
         <CampoFormulario etiqueta="Valor objetivo (entero ≥ 1)" keyboardType="numeric" onChangeText={setValorObjetivo} placeholder="20" valor={valorObjetivo} />
-        <CampoFormulario etiqueta="Valor actual (0–objetivo)" keyboardType="numeric" onChangeText={setValorActual} placeholder="0" valor={valorActual} />
-        <CampoFormulario etiqueta="Unidad de medida" maxLength={40} onChangeText={setUnidad} placeholder="ejercicios, horas..." valor={unidad} />
+        <CampoFormulario etiqueta="Valor actual (0–objetivo)" keyboardType="numeric" onChangeText={setValorActual} placeholder="Ingresa el valor actual" valor={valorActual} />
+        <CampoFormulario etiqueta="Unidad de medida" maxLength={40} onChangeText={setUnidad} placeholder="Ingresa la unidad" valor={unidad} />
         <SelectorChips
           etiqueta="Asignatura relacionada (opcional)"
           onChange={setAsignaturaId}

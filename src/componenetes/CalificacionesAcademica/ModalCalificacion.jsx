@@ -12,6 +12,7 @@ import {
 import {
   TIPOS_EVALUACION,
 } from './datosCalificacionesAcademicas';
+import { esFechaISOValida } from '../plantillas/ComponentesAcademicos';
 
 export default function ModalCalificacion({
   visible,
@@ -22,7 +23,7 @@ export default function ModalCalificacion({
   periodos = [],
 }) {
   const [nombreEvaluacion, setNombreEvaluacion] = useState('');
-  const [tipoEvaluacion, setTipoEvaluacion] = useState(TIPOS_EVALUACION[0]);
+  const [tipoEvaluacion, setTipoEvaluacion] = useState('');
   const [asignaturaId, setAsignaturaId] = useState('');
   const [periodoId, setPeriodoId] = useState('');
   const [notaObtenida, setNotaObtenida] = useState('');
@@ -42,12 +43,12 @@ export default function ModalCalificacion({
       setObservaciones(calificacionEditar.observaciones || '');
     } else {
       setNombreEvaluacion('');
-      setTipoEvaluacion(TIPOS_EVALUACION[0]);
-      setAsignaturaId(asignaturas[0] ? String(asignaturas[0].id) : '');
-      setPeriodoId(periodos[0] ? String(periodos[0].id) : '');
+      setTipoEvaluacion('');
+      setAsignaturaId('');
+      setPeriodoId('');
       setNotaObtenida('');
       setNotaMaxima('');
-      setFecha(new Date().toISOString().split('T')[0]);
+      setFecha('');
       setObservaciones('');
     }
   }, [calificacionEditar, visible]);
@@ -58,6 +59,14 @@ export default function ModalCalificacion({
 
     if (!nombreEvaluacion.trim()) {
       Alert.alert('Validación', 'Ingresa el nombre de la evaluación.');
+      return;
+    }
+    if (!TIPOS_EVALUACION.includes(tipoEvaluacion)) {
+      Alert.alert('Validación', 'Selecciona el tipo de evaluación.');
+      return;
+    }
+    if (!esFechaISOValida(fecha.trim())) {
+      Alert.alert('Validación', 'Ingresa una fecha válida con el formato AAAA-MM-DD.');
       return;
     }
 
@@ -95,7 +104,7 @@ export default function ModalCalificacion({
       periodoId: Number(periodoObj.id),
       nota: obtenida,
       notaMaxima: maxima,
-      fecha: fecha.trim() || new Date().toISOString().split('T')[0],
+      fecha: fecha.trim(),
       observacion: observaciones.trim(),
       });
       alCerrar();
@@ -209,7 +218,7 @@ export default function ModalCalificacion({
               style={styles.input}
               value={fecha}
               onChangeText={setFecha}
-              placeholder="2026-11-29"
+              placeholder="AAAA-MM-DD"
             />
 
             <Text style={styles.etiqueta}>Observaciones</Text>

@@ -47,13 +47,14 @@ export default function FormularioRegistro({
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [grado, setGrado] = useState('');
+  const [estadoCarrera, setEstadoCarrera] = useState('');
   const [unidadesValorativas, setUnidadesValorativas] = useState('');
-  const [estadoAsignatura, setEstadoAsignatura] = useState('true');
-  const [anio, setAnio] = useState(String(new Date().getFullYear()));
+  const [estadoAsignatura, setEstadoAsignatura] = useState('');
+  const [anio, setAnio] = useState('');
   const [numeroPeriodo, setNumeroPeriodo] = useState('');
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
-  const [estadoPeriodo, setEstadoPeriodo] = useState('Activo');
+  const [estadoPeriodo, setEstadoPeriodo] = useState('');
   const [asignaturaIds, setAsignaturaIds] = useState([]);
 
   useEffect(() => {
@@ -65,19 +66,20 @@ export default function FormularioRegistro({
     setNombre(registroEditar?.nombre || '');
     setDescripcion(registroEditar?.descripcion || '');
     setGrado(registroEditar?.grado || '');
+    setEstadoCarrera(registroEditar ? (registroEditar.estado === false ? 'false' : 'true') : '');
     setUnidadesValorativas(
       registroEditar ? String(registroEditar.unidadesValorativas) : '',
     );
-    setEstadoAsignatura(registroEditar?.estado === false ? 'false' : 'true');
-    setAnio(registroEditar?.['año'] || String(new Date().getFullYear()));
+    setEstadoAsignatura(registroEditar ? (registroEditar.estado === false ? 'false' : 'true') : '');
+    setAnio(registroEditar?.['año'] || '');
     setNumeroPeriodo(
       registroEditar?.numeroPeriodo
         ? String(registroEditar.numeroPeriodo)
         : '',
     );
-    setFechaInicio(registroEditar?.fechainicio || '');
-    setFechaFin(registroEditar?.fechafin || '');
-    setEstadoPeriodo(registroEditar?.estado || 'Activo');
+    setFechaInicio((registroEditar?.fechainicio || '').slice(0, 10));
+    setFechaFin((registroEditar?.fechafin || '').slice(0, 10));
+    setEstadoPeriodo(registroEditar?.estado || '');
     setAsignaturaIds(registroEditar?.asignaturaIds || []);
   }, [visible, seccion, registroEditar]);
 
@@ -95,7 +97,7 @@ export default function FormularioRegistro({
     const descripcionLimpia = descripcion.trim();
 
     if (seccion === 'Carreras') {
-      if (!codigoLimpio || !nombreLimpio || !grado || !descripcionLimpia) {
+      if (!codigoLimpio || !nombreLimpio || !grado || !descripcionLimpia || !estadoCarrera) {
         Alert.alert('Campos obligatorios', 'Completa todos los campos de la carrera.');
         return;
       }
@@ -106,7 +108,7 @@ export default function FormularioRegistro({
           nombre: nombreLimpio,
           descripcion: descripcionLimpia,
           grado,
-          estado: true,
+          estado: estadoCarrera === 'true',
         },
         registroEditar?.id,
       );
@@ -120,6 +122,7 @@ export default function FormularioRegistro({
         !codigoLimpio ||
         !nombreLimpio ||
         !descripcionLimpia ||
+        !estadoAsignatura ||
         !Number.isInteger(unidades)
       ) {
         Alert.alert('Campos obligatorios', 'Completa todos los campos de la asignatura.');
@@ -157,6 +160,10 @@ export default function FormularioRegistro({
         Alert.alert('Periodo obligatorio', 'Selecciona el periodo académico.');
         return;
       }
+      if (!estadoPeriodo) {
+        Alert.alert('Estado obligatorio', 'Selecciona el estado del periodo.');
+        return;
+      }
       if (!esFechaISOValida(fechaInicio) || !esFechaISOValida(fechaFin)) {
         Alert.alert(
           'Fechas inválidas',
@@ -187,8 +194,8 @@ export default function FormularioRegistro({
           numeroPeriodo: Number(numeroPeriodo),
           periodoquecursa: periodo.etiqueta,
           'año': anio,
-          fechainicio: fechaInicio,
-          fechafin: fechaFin,
+          fechainicio: new Date(`${fechaInicio}T00:00:00.000Z`).toISOString(),
+          fechafin: new Date(`${fechaFin}T00:00:00.000Z`).toISOString(),
           estado: estadoPeriodo,
           asignaturaIds,
         },
@@ -264,6 +271,15 @@ export default function FormularioRegistro({
                   placeholder="Describe brevemente tu carrera"
                   valor={descripcion}
                 />
+                <SelectorChips
+                  etiqueta="Estado *"
+                  onChange={setEstadoCarrera}
+                  opciones={[
+                    { etiqueta: 'Activa', valor: 'true' },
+                    { etiqueta: 'Inactiva', valor: 'false' },
+                  ]}
+                  valor={estadoCarrera}
+                />
               </>
             ) : null}
 
@@ -315,7 +331,7 @@ export default function FormularioRegistro({
                   keyboardType="number-pad"
                   maxLength={4}
                   onChangeText={setAnio}
-                  placeholder="Ej. 2026"
+                  placeholder="AAAA"
                   valor={anio}
                 />
                 <SelectorChips
@@ -328,14 +344,14 @@ export default function FormularioRegistro({
                   etiqueta="Fecha de inicio (AAAA-MM-DD) *"
                   maxLength={10}
                   onChangeText={setFechaInicio}
-                  placeholder="2026-01-15"
+                  placeholder="AAAA-MM-DD"
                   valor={fechaInicio}
                 />
                 <CampoFormulario
                   etiqueta="Fecha de finalización (AAAA-MM-DD) *"
                   maxLength={10}
                   onChangeText={setFechaFin}
-                  placeholder="2026-04-30"
+                  placeholder="AAAA-MM-DD"
                   valor={fechaFin}
                 />
                 <SelectorChips

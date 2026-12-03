@@ -10,6 +10,7 @@ import {
   EtiquetaEstado,
   esFechaHoraLocalValida,
   ModalFormulario,
+  normalizarFechaHoraLocal,
   SelectorChips,
 } from '../componenetes/plantillas/ComponentesAcademicos';
 import NavegacionInferior from '../componenetes/plantillas/NavegacionInferior';
@@ -40,14 +41,14 @@ export default function Calendario() {
   const [mesVisible, setMesVisible] = useState(() => new Date());
   const [modalVisible, setModalVisible] = useState(false);
   const [titulo, setTitulo] = useState('');
-  const [tipo, setTipo] = useState(tiposEvento[0]);
-  const [fechaInicio, setFechaInicio] = useState(`${hoy}T09:00`);
+  const [tipo, setTipo] = useState('');
+  const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [lugar, setLugar] = useState('');
   const [asignaturaId, setAsignaturaId] = useState('');
-  const [estado, setEstado] = useState('Pendiente');
-  const [minutosAntes, setMinutosAntes] = useState('30');
+  const [estado, setEstado] = useState('');
+  const [minutosAntes, setMinutosAntes] = useState('');
 
   useEffect(() => {
     const estudianteId = usuarioActual?.estudiante?.id;
@@ -98,8 +99,14 @@ export default function Calendario() {
   }
 
   function guardarEvento() {
-    const inicio = new Date(fechaInicio);
-    const fin = fechaFin ? new Date(fechaFin) : null;
+    const estudianteId = usuarioActual?.estudiante?.id;
+    if (!estudianteId) {
+      Alert.alert('Estudiante requerido', 'Completa el perfil de estudiante antes de crear un evento.');
+      return;
+    }
+
+    const inicio = new Date(normalizarFechaHoraLocal(fechaInicio));
+    const fin = fechaFin ? new Date(normalizarFechaHoraLocal(fechaFin)) : null;
     const anticipacion = Number(minutosAntes);
 
     if (titulo.trim().length < 3 || titulo.trim().length > 150) {
@@ -107,7 +114,7 @@ export default function Calendario() {
       return;
     }
     if (!esFechaHoraLocalValida(fechaInicio) || Number.isNaN(inicio.getTime())) {
-      Alert.alert('Fecha inválida', 'Ingresa una fecha de inicio válida en formato AAAA-MM-DDTHH:MM.');
+      Alert.alert('Fecha inválida', 'Ingresa una fecha de inicio válida en formato AAAA-MM-DD HH:MM (también se acepta T).');
       return;
     }
     if (fechaFin && (!esFechaHoraLocalValida(fechaFin) || Number.isNaN(fin?.getTime()) || fin < inicio)) {
@@ -132,11 +139,11 @@ export default function Calendario() {
       titulo: titulo.trim(),
       tipo,
       fechaInicio: inicio.toISOString(),
-      fechaFin: fin ? fin.toISOString() : null,
-      estudianteId: usuarioActual?.estudiante?.id,
+      fechaFin: fin ? fin.toISOString() : inicio.toISOString(),
+      estudianteId: Number(estudianteId),
       descripcion: descripcion.trim(),
       lugar: lugar.trim(),
-      asignaturaId: asignaturaId ? Number(asignaturaId) : null,
+      ...(asignaturaId ? { asignaturaId: Number(asignaturaId) } : {}),
       estado,
     };
     apiCliente.post('/eventos/guardar', nuevoEvento)
@@ -165,14 +172,14 @@ export default function Calendario() {
   function limpiarFormulario() {
     setModalVisible(false);
     setTitulo('');
-    setTipo(tiposEvento[0]);
-    setFechaInicio(`${hoy}T09:00`);
+    setTipo('');
+    setFechaInicio('');
     setFechaFin('');
     setDescripcion('');
     setLugar('');
     setAsignaturaId('');
-    setEstado('Pendiente');
-    setMinutosAntes('30');
+    setEstado('');
+    setMinutosAntes('');
   }
 
   async function cambiarEstadoEvento(id, nuevoEstado) {
@@ -184,10 +191,10 @@ export default function Calendario() {
         descripcion: evento.descripcion,
         tipo: evento.tipo,
         fechaInicio: evento.fechaInicio,
-        fechaFin: evento.fechaFin,
+        ...(evento.fechaFin ? { fechaFin: evento.fechaFin } : {}),
         lugar: evento.lugar,
         estado: nuevoEstado,
-        asignaturaId: evento.asignaturaId,
+        ...(evento.asignaturaId ? { asignaturaId: evento.asignaturaId } : {}),
       });
       setEventos((actuales) => actuales.map((item) => item.id === id ? data : item));
     } catch (error) {
@@ -361,8 +368,8 @@ export default function Calendario() {
           opciones={tiposEvento.map((valor) => ({ etiqueta: valor, valor }))}
           valor={tipo}
         />
-        <CampoFormulario etiqueta="Fecha y hora de inicio (AAAA-MM-DDTHH:MM)" onChangeText={setFechaInicio} placeholder="2026-11-28T09:00" valor={fechaInicio} />
-        <CampoFormulario etiqueta="Fecha y hora final (opcional)" onChangeText={setFechaFin} placeholder="2026-11-28T10:00" valor={fechaFin} />
+        <CampoFormulario etiqueta="Fecha y hora de inicio (AAAA-MM-DD HH:MM)" onChangeText={setFechaInicio} placeholder="AAAA-MM-DD HH:MM" valor={fechaInicio} />
+        <CampoFormulario etiqueta="Fecha y hora final (opcional)" onChangeText={setFechaFin} placeholder="AAAA-MM-DD HH:MM" valor={fechaFin} />
         <CampoFormulario etiqueta="Descripción" multiline onChangeText={setDescripcion} placeholder="Detalles del evento" valor={descripcion} />
         <CampoFormulario etiqueta="Lugar" onChangeText={setLugar} placeholder="Aula, biblioteca o enlace" valor={lugar} />
         <SelectorChips

@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAdministracionAcademica } from '../componenetes/administracionAcademica/AdministracionAcademicaContext';
+import { useAutenticacion } from '../componenetes/inicio-de-sesion/AutenticacionContext';
 import { apiCliente } from '../configuracion/api';
 import {
   BotonAccion,
@@ -22,6 +23,7 @@ const estadosMatricula = [
 
 export default function MatriculaPensum() {
   const navigation = useNavigation();
+  const { usuarioActual } = useAutenticacion();
   const {
     asignaturas,
     matriculas,
@@ -32,10 +34,13 @@ export default function MatriculaPensum() {
   const [filtroAsignatura, setFiltroAsignatura] = useState('todas');
   const [modalVisible, setModalVisible] = useState(false);
   const [asignaturaNueva, setAsignaturaNueva] = useState('');
-  const [estadoNuevo, setEstadoNuevo] = useState('pendiente');
+  const [estadoNuevo, setEstadoNuevo] = useState('');
   const [calificaciones, setCalificaciones] = useState([]);
   const [errorApi, setErrorApi] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const estadosDisponibles = usuarioActual?.rol === 'administrador'
+    ? estadosMatricula
+    : estadosMatricula.filter(({ valor }) => ['pendiente', 'encurso'].includes(valor));
 
   useEffect(() => {
     if (!periodos.some((periodo) => String(periodo.id) === String(periodoId))) {
@@ -102,8 +107,8 @@ export default function MatriculaPensum() {
   );
 
   async function agregarAsignatura() {
-    if (!periodoId || !asignaturaNueva) {
-      Alert.alert('Selecciona una asignatura', 'Elige una materia disponible antes de continuar.');
+    if (!periodoId || !asignaturaNueva || !estadoNuevo) {
+      Alert.alert('Completa la matrícula', 'Selecciona la asignatura y su estado antes de continuar.');
       return;
     }
 
@@ -118,6 +123,7 @@ export default function MatriculaPensum() {
     setFiltroAsignatura('todas');
     setModalVisible(false);
     setAsignaturaNueva('');
+    setEstadoNuevo('');
     Alert.alert('Matrícula actualizada', 'La asignatura se agregó a este periodo.');
   }
 
@@ -312,14 +318,9 @@ export default function MatriculaPensum() {
           <Text style={styles.detalleVacio}>No quedan asignaturas disponibles para este periodo.</Text>
         ) : null}
         <SelectorChips
-          etiqueta="Estado de matrícula"
+          etiqueta="Estado de matrícula *"
           onChange={setEstadoNuevo}
-          opciones={[
-            { etiqueta: 'Pendiente', valor: 'pendiente' },
-            { etiqueta: 'En curso', valor: 'encurso' },
-            { etiqueta: 'Aprobada', valor: 'aprobada' },
-            { etiqueta: 'Reprobada', valor: 'reprobada' },
-          ]}
+          opciones={estadosDisponibles.map(({ etiqueta, valor }) => ({ etiqueta, valor }))}
           valor={estadoNuevo}
         />
         <BotonAccion

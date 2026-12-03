@@ -24,9 +24,15 @@ export default function InicioSesion({ navigation, route }) {
   const [pinSolicitado, setPinSolicitado] = useState(false);
 
   async function pedirPin() {
-    if (solicitandoPin) return;
+    if (solicitandoPin || entrando) return;
     setError('');
     setPinSolicitado(false);
+    setPin('');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
+      setError('Ingresa un correo electrónico válido para recibir el PIN.');
+      return;
+    }
+
     setSolicitandoPin(true);
     try {
       await solicitarPin(correo);
@@ -41,6 +47,19 @@ export default function InicioSesion({ navigation, route }) {
   async function entrar() {
     if (entrando) return;
     setError('');
+    if (!pinSolicitado) {
+      setError('Solicita primero el PIN que se enviará a tu correo.');
+      return;
+    }
+    if (!contrasena) {
+      setError('Ingresa tu contraseña.');
+      return;
+    }
+    if (!/^\d{6}$/.test(pin)) {
+      setError('Ingresa el PIN de seis dígitos que recibiste por correo.');
+      return;
+    }
+
     setEntrando(true);
     try {
       await iniciarSesion(correo, contrasena, pin);
@@ -82,8 +101,11 @@ export default function InicioSesion({ navigation, route }) {
               keyboardType="email-address"
               onChangeText={(valor) => {
                 setCorreo(valor);
+                setPin('');
+                setPinSolicitado(false);
                 setError('');
               }}
+              editable={!solicitandoPin && !entrando}
               placeholder="estudiante@universidad.edu"
               placeholderTextColor="#9AA6B2"
               returnKeyType="next"
@@ -111,7 +133,7 @@ export default function InicioSesion({ navigation, route }) {
             <Pressable
               accessibilityRole="button"
               onPress={pedirPin}
-              disabled={solicitandoPin}
+              disabled={solicitandoPin || entrando}
               style={styles.botonSecundario}
             >
               <Text style={styles.textoBotonSecundario}>
@@ -139,6 +161,7 @@ export default function InicioSesion({ navigation, route }) {
                 setPin(valor.replace(/\D/g, '').slice(0, 6));
                 setError('');
               }}
+              editable={pinSolicitado && !entrando}
               placeholder="000000"
               placeholderTextColor="#9AA6B2"
               style={[styles.campo, styles.campoPin]}
@@ -150,8 +173,11 @@ export default function InicioSesion({ navigation, route }) {
             <Pressable
               accessibilityRole="button"
               onPress={entrar}
-              disabled={entrando}
-              style={styles.botonPrincipal}
+              disabled={entrando || !pinSolicitado}
+              style={[
+                styles.botonPrincipal,
+                (entrando || !pinSolicitado) && styles.botonDeshabilitado,
+              ]}
             >
               <Text style={styles.textoBotonPrincipal}>
                 {entrando ? 'Iniciando sesión...' : 'Iniciar sesión'}
@@ -247,6 +273,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     minHeight: 52,
   },
+  botonDeshabilitado: { opacity: 0.55 },
   textoBotonPrincipal: { color: colores.blanco, fontSize: 15, fontWeight: '800' },
   filaRegistro: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
   textoRegistro: { color: colores.textoSecundario, fontSize: 13 },

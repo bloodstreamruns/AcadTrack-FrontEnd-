@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 export function obtenerURLApi() {
   const configurada = process.env.EXPO_PUBLIC_API_URL;
   if (configurada) return configurada.replace(/\/$/, '');
-  if (Platform.OS === 'android') return 'http://10.0.2.2:3001/api';
+  if (Platform.OS === 'android') return 'http://192.168.1.3:3001/api';
   return 'http://localhost:3001/api';
 }
 
@@ -49,8 +49,11 @@ export async function solicitudApi(ruta, opciones = {}, token) {
     const datos = error.response?.data;
     const mensajeValidacion = datos?.errors?.map((item) => item.msg).join('\n')
       || datos?.errores?.map((item) => item.msg).join('\n');
+    const mensajeConexion = !error.response
+      ? `No se pudo conectar con ${API_URL}. Verifica que el backend esté iniciado, que la URL sea accesible desde este dispositivo y que CORS permita el origen de la app.`
+      : '';
     const errorSolicitud = new Error(
-      datos?.error || datos?.mensaje || mensajeValidacion || error.message
+      datos?.error || datos?.mensaje || mensajeValidacion || mensajeConexion || error.message
       || 'No se pudo comunicar con la API',
     );
     errorSolicitud.status = error.response?.status;

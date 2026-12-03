@@ -29,11 +29,17 @@ export default function HorariosActividades() {
   const [aulasForm, setAulasForm] = useState('');
   const [asignaturaForm, setAsignaturaForm] = useState('');
   const [descripcionTarea, setDescripcionTarea] = useState('');
-  const [fechaTarea, setFechaTarea] = useState(new Date(Date.now() + 86400000).toISOString());
-  const [prioridadTarea, setPrioridadTarea] = useState('Media');
+  const [fechaTarea, setFechaTarea] = useState('');
+  const [prioridadTarea, setPrioridadTarea] = useState('');
   const [tituloEvaluacion, setTituloEvaluacion] = useState('');
-  const [tipoEvaluacion, setTipoEvaluacion] = useState('Examen');
-  const [fechaEvaluacion, setFechaEvaluacion] = useState(new Date(Date.now() + 86400000).toISOString());
+  const [tipoEvaluacion, setTipoEvaluacion] = useState('');
+  const [fechaEvaluacion, setFechaEvaluacion] = useState('');
+  const [descripcionEvaluacion, setDescripcionEvaluacion] = useState('');
+  const [horaEvaluacion, setHoraEvaluacion] = useState('');
+  const [lugarEvaluacion, setLugarEvaluacion] = useState('');
+  const [valorEvaluacion, setValorEvaluacion] = useState('');
+  const [estadoTarea, setEstadoTarea] = useState('');
+  const [estadoEvaluacion, setEstadoEvaluacion] = useState('');
   const [asignaturaEvaluacion, setAsignaturaEvaluacion] = useState('');
   const [periodoEvaluacion, setPeriodoEvaluacion] = useState('');
 
@@ -45,16 +51,32 @@ export default function HorariosActividades() {
         mensajeValidacion = 'Completa los días, horario, aula y asignatura.';
       }
     } else if (pestañaActiva === 'Tareas') {
-      if (!descripcionTarea.trim() || Number.isNaN(Date.parse(fechaTarea))) {
-        mensajeValidacion = 'Escribe una descripción y una fecha de entrega válida.';
+      if (
+        !descripcionTarea.trim() ||
+        descripcionTarea.trim().length > 255 ||
+        Number.isNaN(Date.parse(fechaTarea)) ||
+        !['Alta', 'Media', 'Baja'].includes(prioridadTarea)
+      ) {
+        mensajeValidacion = descripcionTarea.trim().length > 255
+          ? 'La descripción no puede superar 255 caracteres.'
+          : 'Completa la descripción, fecha y prioridad de la tarea. El estado puede dejarse en Pendiente.';
       }
     } else if (
       !tituloEvaluacion.trim()
-      || Number.isNaN(Date.parse(fechaEvaluacion))
+      || !fechaISOValida(fechaEvaluacion)
+      || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(horaEvaluacion)
+      || !tipoEvaluacion
+      || !['Pendiente', 'Realizada', 'Cancelada'].includes(estadoEvaluacion)
       || !asignaturaEvaluacion
       || !periodoEvaluacion
     ) {
       mensajeValidacion = 'Completa el título, fecha, asignatura y periodo de la evaluación.';
+    } else if (
+      valorEvaluacion.trim() === '' ||
+      !Number.isFinite(Number(valorEvaluacion)) ||
+      Number(valorEvaluacion) < 0
+    ) {
+      mensajeValidacion = 'El valor de la evaluación debe ser un número no negativo.';
     }
 
     if (mensajeValidacion) {
@@ -88,10 +110,10 @@ export default function HorariosActividades() {
         setAsignaturaForm('');
       } else if (pestañaActiva === 'Tareas') {
         const { data } = await apiCliente.post('/tareas/tareas', {
-          fechaEntrega: fechaTarea,
+          fechaEntrega: new Date(fechaTarea).toISOString(),
           prioridad: prioridadTarea,
           descripcion: descripcionTarea.trim(),
-          estado: 'Pendiente',
+          estado: estadoTarea || 'Pendiente',
         });
         setTareas((actuales) => [...actuales, {
           ...data,
@@ -105,14 +127,22 @@ export default function HorariosActividades() {
           color: colores.azul,
         }]);
         setDescripcionTarea('');
+        setFechaTarea('');
+        setPrioridadTarea('');
+        setEstadoTarea('');
       } else {
+        const horaApi = horaEvaluacion;
         const { data } = await apiCliente.post('/evaluaciones', {
           titulo: tituloEvaluacion.trim(),
+          descripcion: descripcionEvaluacion.trim(),
           tipo: tipoEvaluacion,
-          fecha: fechaEvaluacion,
+          fecha: new Date(`${fechaEvaluacion}T${horaEvaluacion}:00`).toISOString(),
+          hora: horaApi,
+          lugar: lugarEvaluacion.trim(),
+          valor: valorEvaluacion.trim() ? Number(valorEvaluacion) : 0,
+          estado: estadoEvaluacion,
           asignaturaId: Number(asignaturaEvaluacion),
           periodoId: Number(periodoEvaluacion),
-          estado: 'Pendiente',
         });
         setEvaluaciones((actuales) => [...actuales, {
           ...data,
@@ -121,6 +151,15 @@ export default function HorariosActividades() {
           fecha: formatearFecha(data.fecha, data.hora),
         }]);
         setTituloEvaluacion('');
+        setDescripcionEvaluacion('');
+        setFechaEvaluacion('');
+        setHoraEvaluacion('');
+        setLugarEvaluacion('');
+        setValorEvaluacion('');
+        setTipoEvaluacion('');
+        setEstadoEvaluacion('');
+        setAsignaturaEvaluacion('');
+        setPeriodoEvaluacion('');
       }
       setModalVisible(false);
       setErrorApi('');
@@ -340,15 +379,21 @@ export default function HorariosActividades() {
         {pestañaActiva === 'Tareas' ? (
           <>
             <CampoFormulario etiqueta="Descripción" valor={descripcionTarea} onChangeText={setDescripcionTarea} placeholder="Descripción de la tarea" multiline />
-            <CampoFormulario etiqueta="Fecha de entrega (ISO 8601)" valor={fechaTarea} onChangeText={setFechaTarea} placeholder="2026-12-10T23:59:00" />
+            <CampoFormulario etiqueta="Fecha de entrega (ISO 8601)" valor={fechaTarea} onChangeText={setFechaTarea} placeholder="AAAA-MM-DDTHH:MM:SSZ" />
             <SelectorChips etiqueta="Prioridad" valor={prioridadTarea} onChange={setPrioridadTarea} opciones={['Alta', 'Media', 'Baja'].map((valor) => ({ etiqueta: valor, valor }))} />
+            <SelectorChips etiqueta="Estado" valor={estadoTarea} onChange={setEstadoTarea} opciones={['Pendiente', 'En progreso', 'Completada'].map((valor) => ({ etiqueta: valor, valor }))} />
           </>
         ) : null}
         {pestañaActiva === 'Evaluaciones' ? (
           <>
             <CampoFormulario etiqueta="Título" valor={tituloEvaluacion} onChangeText={setTituloEvaluacion} placeholder="Primer examen parcial" />
             <SelectorChips etiqueta="Tipo" valor={tipoEvaluacion} onChange={setTipoEvaluacion} opciones={['Examen', 'Prueba', 'Tarea', 'Exposicion', 'Proyecto', 'Practica', 'Otro'].map((valor) => ({ etiqueta: valor, valor }))} />
-            <CampoFormulario etiqueta="Fecha y hora (ISO 8601)" valor={fechaEvaluacion} onChangeText={setFechaEvaluacion} placeholder="2026-12-10T09:00:00" />
+            <CampoFormulario etiqueta="Fecha (AAAA-MM-DD)" valor={fechaEvaluacion} onChangeText={setFechaEvaluacion} placeholder="AAAA-MM-DD" />
+            <CampoFormulario etiqueta="Hora (HH:MM)" valor={horaEvaluacion} onChangeText={setHoraEvaluacion} placeholder="HH:MM" />
+            <CampoFormulario etiqueta="Descripción" valor={descripcionEvaluacion} onChangeText={setDescripcionEvaluacion} placeholder="Temas o detalles de la evaluación" multiline />
+            <CampoFormulario etiqueta="Lugar" valor={lugarEvaluacion} onChangeText={setLugarEvaluacion} placeholder="Aula o ubicación" />
+            <CampoFormulario etiqueta="Valor (puntos)" valor={valorEvaluacion} onChangeText={setValorEvaluacion} keyboardType="decimal-pad" placeholder="Ingresa el valor" />
+            <SelectorChips etiqueta="Estado" valor={estadoEvaluacion} onChange={setEstadoEvaluacion} opciones={['Pendiente', 'Realizada', 'Cancelada'].map((valor) => ({ etiqueta: valor, valor }))} />
             <SelectorChips etiqueta="Asignatura" valor={asignaturaEvaluacion} onChange={setAsignaturaEvaluacion} opciones={asignaturas.map((asignatura) => ({ etiqueta: asignatura.nombre, valor: String(asignatura.id) }))} />
             <SelectorChips etiqueta="Periodo" valor={periodoEvaluacion} onChange={setPeriodoEvaluacion} opciones={periodos.map((periodo) => ({ etiqueta: `${periodo.periodoquecursa} ${periodo['año']}`, valor: String(periodo.id) }))} />
           </>
@@ -390,6 +435,12 @@ function formatearFecha(fecha, hora) {
   const opciones = { day: 'numeric', month: 'short', year: 'numeric' };
   const fechaLocal = valor.toLocaleDateString('es', opciones);
   return hora ? `${fechaLocal} · ${hora}` : fechaLocal;
+}
+
+function fechaISOValida(valor) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const fecha = new Date(`${valor}T00:00:00.000Z`);
+  return !Number.isNaN(fecha.getTime()) && fecha.toISOString().slice(0, 10) === valor;
 }
 
 const styles = StyleSheet.create({

@@ -115,15 +115,24 @@ export function esFechaISOValida(valor) {
 }
 
 export function esFechaHoraLocalValida(valor) {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(valor)) {
+  const normalizado = normalizarFechaHoraLocal(valor);
+  if (!normalizado) {
     return false;
   }
-  const fecha = new Date(valor);
+  const fecha = new Date(normalizado);
   if (Number.isNaN(fecha.getTime())) {
     return false;
   }
   const fechaEsperada = `${fechaLocal(fecha)}T${String(fecha.getHours()).padStart(2, '0')}:${String(fecha.getMinutes()).padStart(2, '0')}`;
-  return fechaEsperada === valor;
+  return fechaEsperada === normalizado;
+}
+
+export function normalizarFechaHoraLocal(valor) {
+  if (typeof valor !== 'string') {
+    return '';
+  }
+  const coincidencia = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(valor.trim());
+  return coincidencia ? `${coincidencia[1]}T${coincidencia[2]}` : '';
 }
 
 function fechaLocal(fecha) {

@@ -48,7 +48,6 @@ export default function BarraInicio() {
       <View style={styles.espaciador} />
       <View style={styles.notificaciones}>
         <Text style={styles.iconoNotificacion}>🔔</Text>
-        <View style={styles.indicador} />
       </View>
       <Pressable
         accessibilityRole="button"
@@ -83,7 +82,7 @@ export default function BarraInicio() {
                 {(usuarioActual?.nombre || '').toUpperCase()}
               </Text>
               <Text style={styles.carreraEstudiante}>
-                INGENIERÍA EN SISTEMAS
+                {usuarioActual?.estudiante?.carrera?.nombre || 'Carrera no asignada'}
               </Text>
             </View>
             <View style={styles.opciones}>
@@ -125,17 +124,6 @@ const styles = StyleSheet.create({
   iconoNotificacion: {
     color: colores.blanco,
     fontSize: 22,
-  },
-  indicador: {
-    backgroundColor: '#EF6A6A',
-    borderColor: colores.azul,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    height: 9,
-    position: 'absolute',
-    right: 4,
-    top: 7,
-    width: 9,
   },
   botonPerfil: {
     alignItems: 'center',

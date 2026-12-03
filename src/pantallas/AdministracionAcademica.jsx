@@ -48,6 +48,7 @@ export default function AdministracionAcademica() {
             { etiqueta: 'Nombre', valor: carrera.nombre },
             { etiqueta: 'Descripción', valor: carrera.descripcion },
             { etiqueta: 'Grado', valor: carrera.grado },
+            { etiqueta: 'Estado', valor: carrera.estado ? 'Activa' : 'Inactiva' },
           ],
         }]
       : [],
@@ -297,7 +298,7 @@ export default function AdministracionAcademica() {
 
         <View style={styles.nota}>
           <Text style={styles.notaTexto}>
-            Los registros se comparten con Matrícula y pensum mientras la aplicación esté abierta. Aún no se guardan en un servidor.
+            Los registros se guardan en la API y se comparten con Matrícula y pensum.
           </Text>
         </View>
       </ScrollView>

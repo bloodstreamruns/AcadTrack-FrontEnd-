@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -13,7 +12,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAutenticacion } from './AutenticacionContext';
 import colores from '../plantillas/colores';
-import { solicitudApi } from '../../configuracion/api';
+
+const gradosCarrera = ['Licenciatura', 'Maestría', 'Doctorado'];
 
 export default function Registro({ navigation }) {
   const { registrar } = useAutenticacion();
@@ -28,32 +28,19 @@ export default function Registro({ navigation }) {
   const [confirmacion, setConfirmacion] = useState('');
   const [error, setError] = useState('');
   const [creando, setCreando] = useState(false);
-  const [carreras, setCarreras] = useState([]);
-  const [carreraId, setCarreraId] = useState('');
-  const [selectorCarreraVisible, setSelectorCarreraVisible] = useState(false);
-  const [cargandoCarreras, setCargandoCarreras] = useState(true);
-
-  useEffect(() => {
-    let activa = true;
-    solicitudApi('/autenticacion/carreras-registro')
-      .then((resultado) => {
-        if (activa) setCarreras(resultado);
-      })
-      .catch((errorCarreras) => {
-        if (activa) setError(errorCarreras.message);
-      })
-      .finally(() => {
-        if (activa) setCargandoCarreras(false);
-      });
-
-    return () => {
-      activa = false;
-    };
-  }, []);
+  const [codigoCarrera, setCodigoCarrera] = useState('');
+  const [nombreCarrera, setNombreCarrera] = useState('');
+  const [gradoCarrera, setGradoCarrera] = useState('');
+  const [descripcionCarrera, setDescripcionCarrera] = useState('');
 
   async function crearCuenta() {
     if (creando) return;
     setError('');
+    if (!codigoCarrera.trim() || !nombreCarrera.trim() || !gradoCarrera) {
+      setError('Completa el código, nombre y grado de la carrera.');
+      return;
+    }
+
     if (
       !primerNombre.trim() ||
       !primerApellido.trim() ||
@@ -61,8 +48,7 @@ export default function Registro({ navigation }) {
       !identidad.trim() ||
       !cuenta.trim() ||
       !contrasena ||
-      !confirmacion ||
-      !carreraId
+      !confirmacion
     ) {
       setError('Completa todos los campos.');
       return;
@@ -102,7 +88,12 @@ export default function Registro({ navigation }) {
         segundoNombre: segundoNombre.trim() || null,
         primerApellido: primerApellido.trim(),
         segundoApellido: segundoApellido.trim() || null,
-        carreraId: Number(carreraId),
+        carreraNueva: {
+          codigo: codigoCarrera.trim().toUpperCase(),
+          nombre: nombreCarrera.trim(),
+          grado: gradoCarrera,
+          descripcion: descripcionCarrera.trim() || null,
+        },
       });
       navigation.replace('InicioSesion', { correo: correo.trim() });
     } catch (error) {
@@ -142,6 +133,7 @@ export default function Registro({ navigation }) {
           <TextInput
             autoCapitalize="words"
             autoComplete="name"
+            maxLength={50}
             onChangeText={setPrimerNombre}
             placeholder="Tu primer nombre"
             placeholderTextColor="#9AA6B2"
@@ -152,6 +144,7 @@ export default function Registro({ navigation }) {
           <Text style={styles.etiqueta}>Segundo nombre (opcional)</Text>
           <TextInput
             autoCapitalize="words"
+            maxLength={50}
             onChangeText={setSegundoNombre}
             placeholder="Segundo nombre"
             placeholderTextColor="#9AA6B2"
@@ -162,6 +155,7 @@ export default function Registro({ navigation }) {
           <Text style={styles.etiqueta}>Primer apellido</Text>
           <TextInput
             autoCapitalize="words"
+            maxLength={50}
             onChangeText={setPrimerApellido}
             placeholder="Tu primer apellido"
             placeholderTextColor="#9AA6B2"
@@ -172,6 +166,7 @@ export default function Registro({ navigation }) {
           <Text style={styles.etiqueta}>Segundo apellido (opcional)</Text>
           <TextInput
             autoCapitalize="words"
+            maxLength={50}
             onChangeText={setSegundoApellido}
             placeholder="Segundo apellido"
             placeholderTextColor="#9AA6B2"
@@ -184,6 +179,7 @@ export default function Registro({ navigation }) {
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
+            maxLength={100}
             onChangeText={setCorreo}
             placeholder="estudiante@universidad.edu"
             placeholderTextColor="#9AA6B2"
@@ -205,6 +201,7 @@ export default function Registro({ navigation }) {
           <Text style={styles.etiqueta}>Número de cuenta</Text>
           <TextInput
             autoCapitalize="characters"
+            maxLength={20}
             onChangeText={setCuenta}
             placeholder="Tu número de cuenta"
             placeholderTextColor="#9AA6B2"
@@ -213,24 +210,69 @@ export default function Registro({ navigation }) {
           />
 
           <Text style={styles.etiqueta}>Carrera</Text>
-          <Pressable
-            accessibilityRole="button"
-            disabled={cargandoCarreras || carreras.length === 0}
-            onPress={() => setSelectorCarreraVisible(true)}
+          <Text style={styles.infoCarrera}>
+            Ingresa los datos de tu carrera; se guardarán en la API con tu cuenta.
+          </Text>
+          <Text style={styles.etiqueta}>Código de la carrera *</Text>
+          <TextInput
+            autoCapitalize="characters"
+            maxLength={10}
+            onChangeText={setCodigoCarrera}
+            placeholder="Máximo 10 caracteres"
+            placeholderTextColor="#9AA6B2"
             style={styles.campo}
-          >
-            <Text style={styles.textoCarrera}>
-              {cargandoCarreras
-                ? 'Cargando carreras...'
-                : carreras.find((carrera) => String(carrera.id) === carreraId)?.nombre ||
-                  (carreras.length ? 'Selecciona tu carrera' : 'No hay carreras disponibles')}
-            </Text>
-          </Pressable>
+            value={codigoCarrera}
+          />
+          <Text style={styles.etiqueta}>Nombre de la carrera *</Text>
+          <TextInput
+            autoCapitalize="words"
+            maxLength={100}
+            onChangeText={setNombreCarrera}
+            placeholder="Nombre de la carrera"
+            placeholderTextColor="#9AA6B2"
+            style={styles.campo}
+            value={nombreCarrera}
+          />
+          <Text style={styles.etiqueta}>Grado académico *</Text>
+          <View style={styles.filaGrados}>
+            {gradosCarrera.map((grado) => (
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ selected: gradoCarrera === grado }}
+                key={grado}
+                onPress={() => setGradoCarrera(grado)}
+                style={[
+                  styles.opcionGrado,
+                  gradoCarrera === grado && styles.opcionGradoSeleccionada,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.textoGrado,
+                    gradoCarrera === grado && styles.textoGradoSeleccionado,
+                  ]}
+                >
+                  {grado}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.etiqueta}>Descripción (opcional)</Text>
+          <TextInput
+            maxLength={2000}
+            multiline
+            onChangeText={setDescripcionCarrera}
+            placeholder="Describe brevemente la carrera"
+            placeholderTextColor="#9AA6B2"
+            style={[styles.campo, styles.campoMultilinea]}
+            value={descripcionCarrera}
+          />
 
           <Text style={styles.etiqueta}>Contraseña</Text>
           <TextInput
             autoCapitalize="none"
             autoComplete="new-password"
+            maxLength={128}
             onChangeText={setContrasena}
             placeholder="Mínimo 8 caracteres"
             placeholderTextColor="#9AA6B2"
@@ -243,6 +285,7 @@ export default function Registro({ navigation }) {
           <TextInput
             autoCapitalize="none"
             autoComplete="new-password"
+            maxLength={128}
             onChangeText={setConfirmacion}
             onSubmitEditing={crearCuenta}
             placeholder="Repite tu contraseña"
@@ -273,37 +316,6 @@ export default function Registro({ navigation }) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setSelectorCarreraVisible(false)}
-        transparent
-        visible={selectorCarreraVisible}
-      >
-        <View style={styles.fondoSelector}>
-          <View style={styles.contenidoSelector}>
-            <Text style={styles.tituloSelector}>Selecciona tu carrera</Text>
-            <ScrollView>
-              {carreras.map((carrera) => (
-                <Pressable
-                  accessibilityRole="button"
-                  key={carrera.id}
-                  onPress={() => {
-                    setCarreraId(String(carrera.id));
-                    setSelectorCarreraVisible(false);
-                  }}
-                  style={styles.opcionCarrera}
-                >
-                  <Text style={styles.nombreCarrera}>{carrera.nombre}</Text>
-                  <Text style={styles.gradoCarrera}>{carrera.grado}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <Pressable onPress={() => setSelectorCarreraVisible(false)}>
-              <Text style={styles.cerrarSelector}>Cancelar</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -329,24 +341,26 @@ const styles = StyleSheet.create({
     minHeight: 50,
     paddingHorizontal: 14,
   },
-  textoCarrera: { color: colores.texto, fontSize: 15, paddingVertical: 14 },
-  fondoSelector: {
-    backgroundColor: '#00000066',
-    flex: 1,
-    justifyContent: 'flex-end',
+  campoMultilinea: { minHeight: 90, paddingVertical: 12, textAlignVertical: 'top' },
+  infoCarrera: {
+    backgroundColor: colores.azulClaro,
+    borderRadius: 10,
+    color: colores.textoSecundario,
+    fontSize: 12,
+    lineHeight: 17,
+    padding: 12,
   },
-  contenidoSelector: {
-    backgroundColor: colores.blanco,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '75%',
-    padding: 22,
+  filaGrados: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  opcionGrado: {
+    borderColor: colores.borde,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
-  tituloSelector: { color: colores.texto, fontSize: 18, fontWeight: '800', marginBottom: 12 },
-  opcionCarrera: { borderBottomColor: colores.borde, borderBottomWidth: 1, paddingVertical: 14 },
-  nombreCarrera: { color: colores.texto, fontSize: 15, fontWeight: '700' },
-  gradoCarrera: { color: colores.textoSecundario, fontSize: 12, marginTop: 4 },
-  cerrarSelector: { color: colores.azul, fontSize: 14, fontWeight: '700', paddingTop: 16, textAlign: 'center' },
+  opcionGradoSeleccionada: { backgroundColor: colores.azul, borderColor: colores.azul },
+  textoGrado: { color: colores.textoSecundario, fontSize: 12, fontWeight: '600' },
+  textoGradoSeleccionado: { color: colores.blanco },
   error: { color: '#B54747', fontSize: 12, marginTop: 10 },
   botonPrincipal: {
     alignItems: 'center',

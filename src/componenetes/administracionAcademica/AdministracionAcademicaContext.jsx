@@ -21,6 +21,16 @@ function normalizarPeriodo(periodo, matriculas) {
   };
 }
 
+function obtenerMensajeError(error) {
+  const respuesta = error.response?.data;
+  const errores = respuesta?.errores || respuesta?.errors;
+  const detalles = Array.isArray(errores)
+    ? errores.map((detalle) => detalle.msg || detalle.message).filter(Boolean).join('\n')
+    : '';
+
+  return respuesta?.error || respuesta?.mensaje || detalles || error.message;
+}
+
 export function AdministracionAcademicaProvider({ children }) {
   const { usuarioActual } = useAutenticacion();
   const [carrera, setCarrera] = useState(null);
@@ -140,7 +150,7 @@ export function AdministracionAcademicaProvider({ children }) {
       await refrescar();
       return null;
     } catch (error) {
-      return error.response?.data?.error || error.message;
+      return obtenerMensajeError(error);
     }
   }
 
@@ -156,7 +166,7 @@ export function AdministracionAcademicaProvider({ children }) {
       await refrescar();
       return null;
     } catch (error) {
-      return error.response?.data?.error || error.message;
+      return obtenerMensajeError(error);
     }
   }
 
