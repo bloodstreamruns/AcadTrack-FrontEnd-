@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -225,7 +227,10 @@ export default function FormularioRegistro({
       transparent
       visible={visible}
     >
-      <View style={styles.fondo}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.fondo}
+      >
         <View style={styles.modal}>
           <View style={styles.encabezado}>
             <Text style={styles.titulo}>{titulo}</Text>
@@ -407,7 +412,7 @@ export default function FormularioRegistro({
             <BotonAccion onPress={guardar} texto="Guardar" />
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -14,55 +14,26 @@ import { useAutenticacion } from './AutenticacionContext';
 import colores from '../plantillas/colores';
 
 export default function InicioSesion({ navigation, route }) {
-  const { solicitarPin, iniciarSesion } = useAutenticacion();
+  const { iniciarSesion } = useAutenticacion();
   const [correo, setCorreo] = useState(route.params?.correo || '');
   const [contrasena, setContrasena] = useState('');
-  const [pin, setPin] = useState('');
   const [error, setError] = useState('');
-  const [solicitandoPin, setSolicitandoPin] = useState(false);
   const [entrando, setEntrando] = useState(false);
-  const [pinSolicitado, setPinSolicitado] = useState(false);
-
-  async function pedirPin() {
-    if (solicitandoPin || entrando) return;
-    setError('');
-    setPinSolicitado(false);
-    setPin('');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
-      setError('Ingresa un correo electrónico válido para recibir el PIN.');
-      return;
-    }
-
-    setSolicitandoPin(true);
-    try {
-      await solicitarPin(correo);
-      setPinSolicitado(true);
-    } catch (errorSolicitud) {
-      setError(errorSolicitud.message);
-    } finally {
-      setSolicitandoPin(false);
-    }
-  }
 
   async function entrar() {
     if (entrando) return;
+    console.info('[Inicio de sesión] Acción: iniciar con correo y contraseña.');
     setError('');
-    if (!pinSolicitado) {
-      setError('Solicita primero el PIN que se enviará a tu correo.');
-      return;
-    }
     if (!contrasena) {
-      setError('Ingresa tu contraseña.');
-      return;
-    }
-    if (!/^\d{6}$/.test(pin)) {
-      setError('Ingresa el PIN de seis dígitos que recibiste por correo.');
+      const mensaje = 'Ingresa tu contraseña.';
+      console.warn(`[Inicio de sesión] Validación: ${mensaje}`);
+      setError(mensaje);
       return;
     }
 
     setEntrando(true);
     try {
-      await iniciarSesion(correo, contrasena, pin);
+      await iniciarSesion(correo, contrasena);
     } catch (errorInicio) {
       setError(errorInicio.message);
     } finally {
@@ -73,7 +44,7 @@ export default function InicioSesion({ navigation, route }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
         <ScrollView
@@ -101,11 +72,9 @@ export default function InicioSesion({ navigation, route }) {
               keyboardType="email-address"
               onChangeText={(valor) => {
                 setCorreo(valor);
-                setPin('');
-                setPinSolicitado(false);
                 setError('');
               }}
-              editable={!solicitandoPin && !entrando}
+              editable={!entrando}
               placeholder="estudiante@universidad.edu"
               placeholderTextColor="#9AA6B2"
               returnKeyType="next"
@@ -121,7 +90,7 @@ export default function InicioSesion({ navigation, route }) {
                 setContrasena(valor);
                 setError('');
               }}
-              onSubmitEditing={pedirPin}
+              onSubmitEditing={entrar}
               placeholder="Ingresa tu contraseña"
               placeholderTextColor="#9AA6B2"
               returnKeyType="done"
@@ -130,58 +99,28 @@ export default function InicioSesion({ navigation, route }) {
               value={contrasena}
             />
 
-            <Pressable
-              accessibilityRole="button"
-              onPress={pedirPin}
-              disabled={solicitandoPin || entrando}
-              style={styles.botonSecundario}
-            >
-              <Text style={styles.textoBotonSecundario}>
-                {solicitandoPin ? 'Enviando PIN...' : 'Solicitar PIN'}
-              </Text>
-            </Pressable>
-
-            {pinSolicitado ? (
-              <View style={styles.avisoDemo}>
-                <Text style={styles.textoAvisoDemo}>
-                  Revisa tu correo electrónico
-                </Text>
-                <Text style={styles.detalleAvisoDemo}>
-                  Se envió un PIN de seis dígitos a la cuenta registrada.
-                </Text>
-              </View>
-            ) : null}
-
-            <Text style={styles.etiqueta}>PIN de seis dígitos</Text>
-            <TextInput
-              accessibilityLabel="PIN de seis dígitos"
-              keyboardType="number-pad"
-              maxLength={6}
-              onChangeText={(valor) => {
-                setPin(valor.replace(/\D/g, '').slice(0, 6));
-                setError('');
-              }}
-              editable={pinSolicitado && !entrando}
-              placeholder="000000"
-              placeholderTextColor="#9AA6B2"
-              style={[styles.campo, styles.campoPin]}
-              value={pin}
-            />
-
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
             <Pressable
               accessibilityRole="button"
               onPress={entrar}
-              disabled={entrando || !pinSolicitado}
+              disabled={entrando}
               style={[
                 styles.botonPrincipal,
-                (entrando || !pinSolicitado) && styles.botonDeshabilitado,
+                entrando && styles.botonDeshabilitado,
               ]}
             >
               <Text style={styles.textoBotonPrincipal}>
                 {entrando ? 'Iniciando sesión...' : 'Iniciar sesión'}
               </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('RecuperarContrasena', { correo })}
+              style={styles.botonRecuperacion}
+            >
+              <Text style={styles.enlaceRecuperacion}>¿Olvidaste tu contraseña?</Text>
             </Pressable>
 
             <View style={styles.filaRegistro}>
@@ -241,29 +180,6 @@ const styles = StyleSheet.create({
     minHeight: 50,
     paddingHorizontal: 14,
   },
-  campoPin: { letterSpacing: 8, textAlign: 'center' },
-  botonSecundario: {
-    alignItems: 'center',
-    alignSelf: 'flex-end',
-    backgroundColor: colores.azulClaro,
-    borderRadius: 10,
-    marginTop: 12,
-    minHeight: 43,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  textoBotonSecundario: { color: colores.azulOscuro, fontSize: 13, fontWeight: '700' },
-  avisoDemo: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#D5E5F8',
-    borderRadius: 11,
-    borderWidth: 1,
-    marginTop: 12,
-    padding: 12,
-  },
-  textoAvisoDemo: { color: colores.texto, fontSize: 13, fontWeight: '600' },
-  codigoPin: { color: colores.azulOscuro, fontSize: 16, fontWeight: '800', letterSpacing: 2 },
-  detalleAvisoDemo: { color: colores.textoSecundario, fontSize: 11, lineHeight: 16, marginTop: 4 },
   error: { color: '#B54747', fontSize: 12, marginTop: 9 },
   botonPrincipal: {
     alignItems: 'center',
@@ -275,6 +191,8 @@ const styles = StyleSheet.create({
   },
   botonDeshabilitado: { opacity: 0.55 },
   textoBotonPrincipal: { color: colores.blanco, fontSize: 15, fontWeight: '800' },
+  botonRecuperacion: { alignSelf: 'flex-end', marginTop: 13, paddingVertical: 5 },
+  enlaceRecuperacion: { color: colores.azulOscuro, fontSize: 13, fontWeight: '700' },
   filaRegistro: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
   textoRegistro: { color: colores.textoSecundario, fontSize: 13 },
   enlaceRegistro: { color: colores.azulOscuro, fontSize: 13, fontWeight: '800' },

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   View,
   Text,
   TextInput,
@@ -115,13 +117,19 @@ export default function ModalCalificacion({
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.fondoModal}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.fondoModal}
+      >
         <View style={styles.contenedorModal}>
           <Text style={styles.tituloModal}>
             {calificacionEditar ? 'Editar Calificación' : 'Registrar Calificación'}
           </Text>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
             <Text style={styles.etiqueta}>Nombre de evaluación *</Text>
             <TextInput
               style={styles.input}
@@ -240,7 +248,7 @@ export default function ModalCalificacion({
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

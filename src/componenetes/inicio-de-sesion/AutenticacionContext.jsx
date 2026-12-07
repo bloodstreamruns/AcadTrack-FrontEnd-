@@ -66,21 +66,27 @@ export function AutenticacionProvider({ children }) {
     });
   }
 
-  async function solicitarPin(correo) {
+  async function solicitarRecuperacion(correo) {
     const usuario = normalizarCorreo(correo);
-    await solicitudApi('/autenticacion/solicitarpin', {
+    return solicitudApi('/autenticacion/solicitar-recuperacion', {
       method: 'POST',
-      body: JSON.stringify({ usuario }),
+      body: JSON.stringify({ correoElectronico: usuario }),
     });
   }
 
-  async function iniciarSesion(correo, contrasena, pin) {
+  async function restablecerContrasena(correo, pin, nuevaContrasena) {
+    const correoElectronico = normalizarCorreo(correo);
+    return solicitudApi('/autenticacion/restablecer-contrasena', {
+      method: 'POST',
+      body: JSON.stringify({ correoElectronico, pin, nuevaContrasena }),
+    });
+  }
+
+  async function iniciarSesion(correo, contrasena) {
     const usuario = normalizarCorreo(correo);
     if (!contrasena) {
+      console.warn('[Autenticación] Validación: falta la contraseña.');
       throw new Error('Ingresa tu contraseña.');
-    }
-    if (!/^\d{6}$/.test(pin)) {
-      throw new Error('El PIN debe tener exactamente seis dígitos.');
     }
 
     const datos = await solicitudApi('/autenticacion/iniciarsesion', {
@@ -88,7 +94,6 @@ export function AutenticacionProvider({ children }) {
       body: JSON.stringify({
         usuario,
         contrasena,
-        pin,
       }),
     });
 
@@ -96,6 +101,7 @@ export function AutenticacionProvider({ children }) {
       ? datos.token.replace(/^Bearer\s+/i, '').trim()
       : '';
     if (!tokenRecibido || !datos?.usuario) {
+      console.error('[Autenticación] La API respondió sin token o datos de usuario.');
       throw new Error('La API no devolvió un token de acceso y los datos del usuario.');
     }
 
@@ -148,7 +154,8 @@ export function AutenticacionProvider({ children }) {
         token,
         cargando,
         registrar,
-        solicitarPin,
+        solicitarRecuperacion,
+        restablecerContrasena,
         iniciarSesion,
         cerrarSesion,
         actualizarEstudiante,
@@ -170,6 +177,7 @@ export function useAutenticacion() {
 function normalizarCorreo(correo) {
   const usuario = correo.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(usuario)) {
+    console.warn('[Autenticación] Validación: el correo no tiene un formato válido.');
     throw new Error('Ingresa un correo electrónico válido.');
   }
   return usuario;

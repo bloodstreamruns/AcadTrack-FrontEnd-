@@ -35,9 +35,12 @@ export default function Registro({ navigation }) {
 
   async function crearCuenta() {
     if (creando) return;
+    console.info('[Registro] Acción: crear cuenta.');
     setError('');
     if (!codigoCarrera.trim() || !nombreCarrera.trim() || !gradoCarrera) {
-      setError('Completa el código, nombre y grado de la carrera.');
+      const mensaje = 'Completa el código, nombre y grado de la carrera.';
+      console.warn(`[Registro] Validación: ${mensaje}`);
+      setError(mensaje);
       return;
     }
 
@@ -50,23 +53,33 @@ export default function Registro({ navigation }) {
       !contrasena ||
       !confirmacion
     ) {
-      setError('Completa todos los campos.');
+      const mensaje = 'Completa todos los campos.';
+      console.warn(`[Registro] Validación: ${mensaje}`);
+      setError(mensaje);
       return;
     }
     if (!/^\d{13}$/.test(identidad)) {
-      setError('La identidad debe contener exactamente 13 dígitos.');
+      const mensaje = 'La identidad debe contener exactamente 13 dígitos.';
+      console.warn(`[Registro] Validación: ${mensaje}`);
+      setError(mensaje);
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
-      setError('Ingresa un correo electrónico válido.');
+      const mensaje = 'Ingresa un correo electrónico válido.';
+      console.warn(`[Registro] Validación: ${mensaje}`);
+      setError(mensaje);
       return;
     }
     if (contrasena.length < 8) {
-      setError('La contraseña debe tener al menos ocho caracteres.');
+      const mensaje = 'La contraseña debe tener al menos ocho caracteres.';
+      console.warn(`[Registro] Validación: ${mensaje}`);
+      setError(mensaje);
       return;
     }
     if (contrasena !== confirmacion) {
-      setError('Las contraseñas no coinciden.');
+      const mensaje = 'Las contraseñas no coinciden.';
+      console.warn(`[Registro] Validación: ${mensaje}`);
+      setError(mensaje);
       return;
     }
 
@@ -106,7 +119,7 @@ export default function Registro({ navigation }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
         <ScrollView

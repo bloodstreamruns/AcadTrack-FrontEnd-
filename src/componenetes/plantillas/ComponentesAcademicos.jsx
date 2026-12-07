@@ -1,4 +1,14 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import colores from './colores';
 
 export function CampoFormulario({ etiqueta, valor, onChangeText, placeholder, multiline = false, keyboardType = 'default', maxLength }) {
@@ -75,7 +85,10 @@ export function BotonAccion({ texto, onPress, secundario = false, deshabilitado 
 export function ModalFormulario({ visible, titulo, onClose, children }) {
   return (
     <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}>
-      <View style={styles.fondoModal}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.fondoModal}
+      >
         <View style={styles.contenedorModal}>
           <View style={styles.encabezadoModal}>
             <Text style={styles.tituloModal}>{titulo}</Text>
@@ -87,7 +100,7 @@ export function ModalFormulario({ visible, titulo, onClose, children }) {
             {children}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

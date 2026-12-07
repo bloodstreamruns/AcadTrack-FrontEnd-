@@ -12,6 +12,54 @@
 			],
 			"isBackground": false,
 			"problemMatcher": []
+		},
+		{
+			"label": "Verify API address and patch",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"curl.exe --connect-timeout 4 --max-time 8 -sS -o NUL -w \"API HTTP %{http_code}\\n\" http://192.168.1.3:3001/api-docs & git -C C:\\Users\\cmarc\\Desktop\\AcadTrack-FrontEnd- diff -- src/configuracion/api.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check API reachability and patch whitespace",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"curl.exe -I --connect-timeout 4 --max-time 8 http://192.168.1.3:3001/api-docs/ && git -C C:\\Users\\cmarc\\Desktop\\AcadTrack-FrontEnd- diff --check"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Typecheck frontend",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"npx --no-install tsc --noEmit"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Validate API configuration syntax",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/d",
+				"/c",
+				"node --check C:\\Users\\cmarc\\Desktop\\AcadTrack-FrontEnd-\\src\\configuracion\\api.js && git -C C:\\Users\\cmarc\\Desktop\\AcadTrack-FrontEnd- diff --check"
+			],
+			"isBackground": false,
+			"problemMatcher": []
 		}
 	]
 }

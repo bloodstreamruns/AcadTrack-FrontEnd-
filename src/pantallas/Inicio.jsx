@@ -181,11 +181,6 @@ export default function Inicio() {
         contentContainerStyle={styles.contenido}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.saludo}>
-          <Text style={styles.tituloSaludo}>¡Hola, {usuarioActual?.nombre || ''}!</Text>
-          <Text style={styles.subtituloSaludo}>Tu información sincronizada con la API.</Text>
-        </View>
-
         {errorApi ? <Text style={styles.errorApi}>{errorApi}</Text> : null}
         {cargando ? <Text style={styles.estadoApi}>Cargando información...</Text> : null}
 
@@ -320,9 +315,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colores.azul },
   scroll: { backgroundColor: colores.fondo, flex: 1 },
   contenido: { paddingBottom: 22, paddingHorizontal: 20, paddingTop: 12 },
-  saludo: { marginBottom: 20 },
-  tituloSaludo: { color: colores.texto, fontSize: 22, fontWeight: '800' },
-  subtituloSaludo: { color: colores.textoSecundario, fontSize: 13, marginTop: 5 },
   errorApi: { color: '#B54747', fontSize: 12, marginBottom: 10 },
   estadoApi: { color: colores.textoSecundario, fontSize: 12, marginBottom: 10 },
   periodo: {

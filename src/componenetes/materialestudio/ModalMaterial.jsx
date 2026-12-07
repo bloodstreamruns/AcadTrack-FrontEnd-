@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   View,
   Text,
@@ -8,8 +9,10 @@ import {
   ScrollView,
   StyleSheet,
   Alert,
+  Platform,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import {
   TIPOS_DOCUMENTO_PERMITIDOS,
   TAMANO_MAXIMO_MB,
@@ -60,7 +63,7 @@ export default function ModalMaterial({
           'application/vnd.ms-powerpoint',
           'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         ],
-        copyToCacheDirectory: true,
+        copyToCacheDirectory: Platform.OS !== 'android',
         multiple: false,
       });
 
@@ -87,7 +90,13 @@ export default function ModalMaterial({
         return;
       }
 
-      if (!Number.isFinite(archivo.size) || archivo.size <= 0) {
+      let tamanoArchivo = archivo.size;
+      if (!Number.isFinite(tamanoArchivo)) {
+        const informacion = await FileSystem.getInfoAsync(archivo.uri);
+        tamanoArchivo = informacion.exists ? informacion.size : NaN;
+      }
+
+      if (!Number.isFinite(tamanoArchivo) || tamanoArchivo <= 0) {
         Alert.alert(
           'No se pudo validar el archivo',
           'No pudimos verificar el tamaño. Selecciona otro archivo.',
@@ -95,7 +104,7 @@ export default function ModalMaterial({
         return;
       }
 
-      if (archivo.size > TAMANO_MAXIMO_MB * 1024 * 1024) {
+      if (tamanoArchivo > TAMANO_MAXIMO_MB * 1024 * 1024) {
         Alert.alert(
           'Archivo demasiado grande',
           `El tamaño máximo permitido es ${TAMANO_MAXIMO_MB} MB.`,
@@ -103,7 +112,7 @@ export default function ModalMaterial({
         return;
       }
 
-      setArchivoSeleccionado(archivo);
+      setArchivoSeleccionado({ ...archivo, size: tamanoArchivo });
       setTipoDocumento(tipo);
     } catch (error) {
       Alert.alert(
@@ -120,7 +129,10 @@ export default function ModalMaterial({
     const esApunte = materialConsulta.categoria === 'apunte';
     return (
       <Modal visible={visible} animationType="fade" transparent>
-        <View style={styles.fondoModal}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.fondoModal}
+        >
           <View style={styles.contenedorModal}>
             <Text style={styles.tituloModal}>
               {esApunte ? materialConsulta.titulo : materialConsulta.nombre}
@@ -129,7 +141,10 @@ export default function ModalMaterial({
               Asignatura: {materialConsulta.asignaturaNombre} | Fecha: {materialConsulta.fecha}
             </Text>
 
-            <ScrollView style={{ marginVertical: 12 }}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              style={{ marginVertical: 12 }}
+            >
               {esApunte ? (
                 <Text style={styles.cuerpoConsulta}>{materialConsulta.contenido}</Text>
               ) : (
@@ -151,7 +166,7 @@ export default function ModalMaterial({
               <Text style={styles.textoGuardar}>Cerrar</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     );
   }
@@ -188,16 +203,16 @@ export default function ModalMaterial({
       try {
         setGuardando(true);
         await alGuardar({
-        categoria: 'apunte',
-        titulo: tituloLimpio,
-        contenido: contenido.trim(),
-        fecha: fecha.trim(),
-        asignaturaId: Number(asignaturaObj.id),
-        asignaturaNombre: asignaturaObj.nombre,
+          categoria: 'apunte',
+          titulo: tituloLimpio,
+          contenido: contenido.trim(),
+          fecha: fecha.trim(),
+          asignaturaId: Number(asignaturaObj.id),
+          asignaturaNombre: asignaturaObj.nombre,
         });
         alCerrar();
       } catch (error) {
-        Alert.alert('No se pudo guardar', error.message);
+        Alert.alert('No se pudo guardar', obtenerMensajeError(error));
       } finally {
         setGuardando(false);
       }
@@ -220,22 +235,22 @@ export default function ModalMaterial({
       try {
         setGuardando(true);
         await alGuardar({
-        categoria: 'archivo',
-        nombre: nombreDoc.trim(),
-        tipoDocumento,
-        archivo: archivoSeleccionado,
-        uri: archivoSeleccionado.uri,
-        mimeType: archivoSeleccionado.mimeType,
-        tamanoMB: Number(
-          (archivoSeleccionado.size / (1024 * 1024)).toFixed(2),
-        ),
-        fecha: new Date().toISOString().split('T')[0],
-        asignaturaId: Number(asignaturaObj.id),
-        asignaturaNombre: asignaturaObj.nombre,
+          categoria: 'archivo',
+          nombre: nombreDoc.trim(),
+          tipoDocumento,
+          archivo: archivoSeleccionado,
+          uri: archivoSeleccionado.uri,
+          mimeType: archivoSeleccionado.mimeType,
+          tamanoMB: Number(
+            (archivoSeleccionado.size / (1024 * 1024)).toFixed(2),
+          ),
+          fecha: new Date().toISOString().split('T')[0],
+          asignaturaId: Number(asignaturaObj.id),
+          asignaturaNombre: asignaturaObj.nombre,
         });
         alCerrar();
       } catch (error) {
-        Alert.alert('No se pudo guardar', error.message);
+        Alert.alert('No se pudo guardar', obtenerMensajeError(error));
       } finally {
         setGuardando(false);
       }
@@ -244,7 +259,10 @@ export default function ModalMaterial({
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.fondoModal}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.fondoModal}
+      >
         <View style={styles.contenedorModal}>
           <Text style={styles.tituloModal}>Nuevo Material de Estudio</Text>
 
@@ -284,7 +302,10 @@ export default function ModalMaterial({
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
             <Text style={styles.etiqueta}>Asignatura *</Text>
             <View style={styles.grupoChips}>
               {asignaturas.map((asig) => (
@@ -383,9 +404,21 @@ export default function ModalMaterial({
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
+}
+
+function obtenerMensajeError(error) {
+  const errores = error?.response?.data?.errores
+    ?.map((item) => item.msg)
+    .filter(Boolean)
+    .join('\n');
+  return errores
+    || error?.response?.data?.mensaje
+    || error?.response?.data?.error
+    || error?.message
+    || 'Ocurrió un error inesperado.';
 }
 
 const styles = StyleSheet.create({

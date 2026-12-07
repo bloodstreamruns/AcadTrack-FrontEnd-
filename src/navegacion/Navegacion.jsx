@@ -11,6 +11,7 @@ import MatriculaPensum from '../pantallas/MatriculaPensum';
 import MetasAcademicas from '../pantallas/MetasAcademicas';
 import Perfil from '../pantallas/Perfil';
 import InicioSesion from '../componenetes/inicio-de-sesion/InicioSesion';
+import RecuperarContrasena from '../componenetes/inicio-de-sesion/RecuperarContrasena';
 import Registro from '../componenetes/inicio-de-sesion/Registro';
 import BarraInicio from '../componenetes/BarraInicio';
 import { useAutenticacion } from '../componenetes/inicio-de-sesion/AutenticacionContext';
@@ -34,7 +35,7 @@ export default function Navegacion() {
       initialRouteName={usuarioActual ? 'Inicio' : 'InicioSesion'}
       screenOptions={{
         headerShown: Boolean(usuarioActual),
-        header: () => <BarraInicio />,
+        header: ({ route }) => <BarraInicio mostrarSaludo={route.name === 'Inicio'} />,
       }}
     >
       {usuarioActual ? (
@@ -52,6 +53,7 @@ export default function Navegacion() {
       ) : (
         <>
           <Stack.Screen name="InicioSesion" component={InicioSesion} />
+          <Stack.Screen name="RecuperarContrasena" component={RecuperarContrasena} />
           <Stack.Screen name="Registro" component={Registro} />
         </>
       )}

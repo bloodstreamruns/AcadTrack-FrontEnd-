@@ -13,7 +13,7 @@ const opcionesMenu = [
   { titulo: 'Administración académica', ruta: 'AdministracionAcademica' },
 ];
 
-export default function BarraInicio() {
+export default function BarraInicio({ mostrarSaludo = false }) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { usuarioActual } = useAutenticacion();
@@ -42,10 +42,18 @@ export default function BarraInicio() {
     <View
       style={[
         styles.barra,
-        { height: 60 + insets.top, paddingTop: insets.top },
+        mostrarSaludo
+          ? { minHeight: 60 + insets.top, paddingTop: insets.top + 8, paddingBottom: 12 }
+          : { height: 60 + insets.top, paddingTop: insets.top },
       ]}
     >
-      <View style={styles.espaciador} />
+      {mostrarSaludo ? (
+        <View style={styles.saludo}>
+          <Text style={styles.tituloSaludo}>¡Hola, {usuarioActual?.nombre || ''}!</Text>
+        </View>
+      ) : (
+        <View style={styles.espaciador} />
+      )}
       <View style={styles.notificaciones}>
         <Text style={styles.iconoNotificacion}>🔔</Text>
       </View>
@@ -110,6 +118,16 @@ const styles = StyleSheet.create({
     backgroundColor: colores.azul,
     flexDirection: 'row',
     paddingHorizontal: 16,
+  },
+  saludo: {
+    flex: 1,
+    marginRight: 8,
+  },
+  tituloSaludo: {
+    color: colores.blanco,
+    flexShrink: 1,
+    fontSize: 17,
+    fontWeight: '800',
   },
   espaciador: {
     flex: 1,
